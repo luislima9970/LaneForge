@@ -11,7 +11,7 @@ type RoomState = {
 type SeatResult = Seat | "not-found" | "full";
 
 export class MyDurableObject extends DurableObject<Env> {
-    
+
     async initialize(hostUserId: string): Promise<void> {
         await this.ctx.storage.transaction(async (txn) => {
             const existingRoom = await txn.get<RoomState>("room");
@@ -94,6 +94,41 @@ export class MyDurableObject extends DurableObject<Env> {
         for (const socket of openSockets) {
             socket.send(message);
         }
+    }
+
+
+    async leave(userId: string): Promise<"left" | "closed" | "not-found"> {
+        return this.ctx.blockConcurrencyWhile(async () => {
+            const room = await this.ctx.storage.get<RoomState>("room");
+            if (!room) return "not-found";
+
+            if (room.player1UserId === userId) {
+                await this.ctx.storage.delete("room");
+
+                for (const socket of this.ctx.getWebSockets()) {
+                    if (socket.readyState === WebSocket.OPEN) {
+                        socket.send(JSON.stringify({ type: "room_closed" }));
+                        socket.close(1000, "Room closed");
+                    }
+                }
+
+                return "closed";
+            }
+
+            if (room.player2UserId !== userId) return "not-found";
+
+            room.player2UserId = null;
+            await this.ctx.storage.put("room", room);
+
+            for (const socket of this.ctx.getWebSockets("seat:2")) {
+                if (socket.readyState === WebSocket.OPEN) {
+                    socket.close(1000, "Left room");
+                }
+            }
+
+            this.broadcastRoomStatus();
+            return "left";
+        });
     }
 }
 
