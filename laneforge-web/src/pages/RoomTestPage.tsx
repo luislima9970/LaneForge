@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./RoomTestPage.css";
 
 export default function RoomTestPage() {
     const [roomInput, setRoomInput] = useState("");
@@ -6,6 +7,7 @@ export default function RoomTestPage() {
     const [status, setStatus] = useState("");
     const [onlineCount, setOnlineCount] = useState<number | null>(null);
     const [creating, setCreating] = useState(false);
+    const [leaving, setLeaving] = useState(false);
 
     useEffect(() => {
         if (!connectedRoomId) return;
@@ -28,16 +30,25 @@ export default function RoomTestPage() {
             if (message.type === "room_status") {
                 setOnlineCount(message.onlineSeats.length);
             }
+
+            if (message.type === "room_closed") {
+                socket.onclose = null;
+                setConnectedRoomId("");
+                setOnlineCount(null);
+                setStatus("The host closed the room.");
+            }
         };
 
         socket.onclose = (event) => {
             setConnectedRoomId("");
             setOnlineCount(null);
-            setStatus(
-                event.wasClean
+            setStatus((current) => {
+                if (current === "You left the room.") return current;
+
+                return event.wasClean
                     ? "Disconnected."
-                    : "Connection failed or was lost.",
-            );
+                    : "Connection failed or was lost.";
+            });
         };
 
         return () => {
@@ -79,18 +90,52 @@ export default function RoomTestPage() {
         }
     }
 
+    async function leaveRoom() {
+        if (!connectedRoomId || leaving) return;
+
+        setLeaving(true);
+
+        try {
+            const response = await fetch(
+                `/api/rooms/${encodeURIComponent(connectedRoomId)}/leave`,
+                { method: "POST" },
+            );
+
+            if (response.status !== 204) {
+                throw new Error("Leave room failed");
+            }
+
+            setConnectedRoomId("");
+            setOnlineCount(null);
+            setStatus("You left the room.");
+        } catch {
+            setStatus("Could not leave the room. Try again.");
+        } finally {
+            setLeaving(false);
+        }
+    }
+
     return (
-        <main>
+        <main className="room-test">
             <h1>Room test</h1>
 
-            <button onClick={createRoom} disabled={creating}>
+            <button
+                type="button"
+                onClick={createRoom}
+                disabled={creating || leaving}
+            >
                 {creating ? "Creating…" : "Create Room"}
             </button>
 
-            <form onSubmit={(event) => {
-                event.preventDefault();
-                joinRoom(roomInput);
-            }}>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+
+                    if (!creating && !leaving) {
+                        joinRoom(roomInput);
+                    }
+                }}
+            >
                 <label>
                     Room ID
                     <input
@@ -98,12 +143,27 @@ export default function RoomTestPage() {
                         onChange={(event) => setRoomInput(event.target.value)}
                     />
                 </label>
-                <button type="submit" disabled={!roomInput.trim()}>
+
+                <button
+                    type="submit"
+                    disabled={!roomInput.trim() || creating || leaving}
+                >
                     Join Room
                 </button>
             </form>
 
-            {connectedRoomId && <p>Room ID: {connectedRoomId}</p>}
+            {connectedRoomId && (
+                <>
+                    <p>Room ID: {connectedRoomId}</p>
+                    <button
+                        type="button"
+                        onClick={leaveRoom}
+                        disabled={leaving || creating}
+                    >
+                        {leaving ? "Leaving…" : "Leave Room"}
+                    </button>
+                </>
+            )}
 
             <p role="status">{status}</p>
 

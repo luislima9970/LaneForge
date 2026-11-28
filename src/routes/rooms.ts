@@ -7,11 +7,16 @@ export async function handleRoomRequest(
     const { pathname } = new URL(request.url);
 
     const isCreateRoom = request.method === "POST" && pathname === "/api/rooms";
+
     const socketRoomId = request.method === "GET"
         ? /^\/api\/rooms\/([^/]+)\/socket$/.exec(pathname)?.[1]
         : undefined;
 
-    if (!isCreateRoom && !socketRoomId) {
+    const leaveRoomId = request.method === "POST"
+        ? /^\/api\/rooms\/([^/]+)\/leave$/.exec(pathname)?.[1]
+        : undefined;
+
+    if (!isCreateRoom && !socketRoomId && !leaveRoomId) {
         return undefined;
     }
 
@@ -22,11 +27,11 @@ export async function handleRoomRequest(
     }
 
     if (socketRoomId) {
-        const room = env.MY_DURABLE_OBJECT.getByName(socketRoomId);
-        const forwardedRequest = new Request(request);
+        return connectToRoom(request, env, socketRoomId, userId);
+    }
 
-        forwardedRequest.headers.set("X-LaneForge-User-Id", userId);
-        return room.fetch(forwardedRequest);
+    if (leaveRoomId) {
+        return leaveRoom(env, leaveRoomId, userId);
     }
 
     return createRoom(env, userId);
@@ -44,3 +49,34 @@ async function createRoom(env: Env, userId: string): Promise<Response> {
     );
 }
 
+function connectToRoom(
+    request: Request,
+    env: Env,
+    roomId: string,
+    userId: string,
+): Promise<Response> {
+    const room = env.MY_DURABLE_OBJECT.getByName(roomId);
+    const forwardedRequest = new Request(request);
+
+    forwardedRequest.headers.set("X-LaneForge-User-Id", userId);
+
+    return room.fetch(forwardedRequest);
+}
+
+async function leaveRoom(
+    env: Env,
+    roomId: string,
+    userId: string,
+): Promise<Response> {
+    const room = env.MY_DURABLE_OBJECT.getByName(roomId);
+    const result = await room.leave(userId);
+
+    if (result === "not-found") {
+        return Response.json(
+            { error: "Room membership not found" },
+            { status: 404 },
+        );
+    }
+
+    return new Response(null, { status: 204 });
+}

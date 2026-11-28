@@ -1,0 +1,56 @@
+.room-test {
+    width: min(28rem, calc(100vw - 2rem));
+    box-sizing: border-box;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    border: 1px solid #d8dee9;
+    border-radius: 12px;
+    background: #fff;
+    color: #182230;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.room-test h1 {
+    margin: 0 0 1rem;
+    font-size: 1.5rem;
+}
+
+.room-test form,
+.room-test label {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.room-test form {
+    margin: 1rem 0;
+}
+
+.room-test input,
+.room-test button {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid #bac4d1;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: inherit;
+    font: inherit;
+}
+
+.room-test input {
+    min-width: 0;
+}
+
+.room-test button {
+    justify-self: start;
+    cursor: pointer;
+}
+
+.room-test button:enabled:hover {
+    background: #e8eef6;
+}
+
+.room-test button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
