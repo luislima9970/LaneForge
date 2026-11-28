@@ -50,8 +50,13 @@ export class MyDurableObject extends DurableObject<Env> {
 
         this.ctx.acceptWebSocket(server, [`seat:${seat}`]);
         server.send(JSON.stringify({ type: "joined", seat }));
+        this.broadcastRoomStatus();
 
         return new Response(null, { status: 101, webSocket: client });
+    }
+
+    webSocketClose(socket: WebSocket): void {
+        this.broadcastRoomStatus(socket);
     }
 
     private async claimSeat(userId: string): Promise<SeatResult> {
@@ -68,6 +73,27 @@ export class MyDurableObject extends DurableObject<Env> {
 
             return 2;
         });
+    }
+
+    private broadcastRoomStatus(disconnectedSocket?: WebSocket): void {
+        const openSockets = this.ctx.getWebSockets().filter(
+            (socket) =>
+                socket !== disconnectedSocket &&
+                socket.readyState === WebSocket.OPEN,
+        );
+
+        const seats: Seat[] = [1, 2];
+        const onlineSeats = seats.filter((seat) =>
+            openSockets.some((socket) =>
+                this.ctx.getTags(socket).includes(`seat:${seat}`),
+            ),
+        );
+
+        const message = JSON.stringify({ type: "room_status", onlineSeats });
+
+        for (const socket of openSockets) {
+            socket.send(message);
+        }
     }
 }
 
