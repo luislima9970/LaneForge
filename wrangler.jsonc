@@ -30,7 +30,14 @@
 	"observability": {
 		"enabled": true
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
+	"d1_databases": [
+		{
+			"binding": "laneforge_db",
+			"database_name": "laneforge-db",
+			"database_id": "d7c14929-5535-41d3-954e-a4fa3836fe27"
+		}
+	]
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
