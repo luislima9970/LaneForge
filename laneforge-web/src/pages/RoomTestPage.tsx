@@ -4,6 +4,7 @@ export default function RoomTestPage() {
     const [roomInput, setRoomInput] = useState("");
     const [connectedRoomId, setConnectedRoomId] = useState("");
     const [status, setStatus] = useState("");
+    const [onlineCount, setOnlineCount] = useState<number | null>(null);
     const [creating, setCreating] = useState(false);
 
     useEffect(() => {
@@ -23,10 +24,15 @@ export default function RoomTestPage() {
             if (message.type === "joined") {
                 setStatus(`Joined as Player ${message.seat}.`);
             }
+
+            if (message.type === "room_status") {
+                setOnlineCount(message.onlineSeats.length);
+            }
         };
 
         socket.onclose = (event) => {
             setConnectedRoomId("");
+            setOnlineCount(null);
             setStatus(
                 event.wasClean
                     ? "Disconnected."
@@ -45,6 +51,7 @@ export default function RoomTestPage() {
         const roomId = id.trim();
         if (!roomId || roomId === connectedRoomId) return;
 
+        setOnlineCount(null);
         setStatus("Connecting…");
         setConnectedRoomId(roomId);
     }
@@ -97,7 +104,16 @@ export default function RoomTestPage() {
             </form>
 
             {connectedRoomId && <p>Room ID: {connectedRoomId}</p>}
+
             <p role="status">{status}</p>
+
+            {onlineCount !== null && (
+                <p role="status">
+                    {onlineCount === 2
+                        ? "2 players connected"
+                        : "Waiting for player"}
+                </p>
+            )}
         </main>
     );
 }
