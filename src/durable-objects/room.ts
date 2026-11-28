@@ -2,9 +2,27 @@ import { DurableObject } from "cloudflare:workers";
 
 type Seat = 1 | 2;
 
+type RoomState = {
+    createdAt: number;
+    player1UserId: string;
+    player2UserId: string | null;
+};
+
+type SeatResult = Seat | "not-found" | "full";
+
 export class MyDurableObject extends DurableObject<Env> {
-    async initialize(): Promise<void> {
-        await this.ctx.storage.put("createdAt", Date.now());
+    
+    async initialize(hostUserId: string): Promise<void> {
+        await this.ctx.storage.transaction(async (txn) => {
+            const existingRoom = await txn.get<RoomState>("room");
+            if (existingRoom) return;
+
+            await txn.put<RoomState>("room", {
+                createdAt: Date.now(),
+                player1UserId: hostUserId,
+                player2UserId: null,
+            });
+        });
     }
 
     async fetch(request: Request): Promise<Response> {
@@ -12,15 +30,19 @@ export class MyDurableObject extends DurableObject<Env> {
             return new Response("Expected a WebSocket connection", { status: 426 });
         }
 
-        const createdAt = await this.ctx.storage.get<number>("createdAt");
+        const userId = request.headers.get("X-LaneForge-User-Id");
 
-        if (createdAt === undefined) {
+        if (!userId) {
+            return new Response("Sign in required", { status: 401 });
+        }
+
+        const seat = await this.claimSeat(userId);
+
+        if (seat === "not-found") {
             return new Response("Room not found", { status: 404 });
         }
 
-        const seat = this.findOpenSeat();
-
-        if (seat === undefined) {
+        if (seat === "full") {
             return new Response("Room full", { status: 409 });
         }
 
@@ -32,14 +54,20 @@ export class MyDurableObject extends DurableObject<Env> {
         return new Response(null, { status: 101, webSocket: client });
     }
 
-    private findOpenSeat(): Seat | undefined {
-        const seats: Seat[] = [1, 2];
+    private async claimSeat(userId: string): Promise<SeatResult> {
+        return this.ctx.storage.transaction(async (txn) => {
+            const room = await txn.get<RoomState>("room");
 
-        return seats.find((seat) =>
-            this.ctx.getWebSockets(`seat:${seat}`).every(
-                (socket) => socket.readyState !== WebSocket.OPEN,
-            ),
-        );
+            if (!room) return "not-found";
+            if (room.player1UserId === userId) return 1;
+            if (room.player2UserId === userId) return 2;
+            if (room.player2UserId !== null) return "full";
+
+            room.player2UserId = userId;
+            await txn.put("room", room);
+
+            return 2;
+        });
     }
 }
 
