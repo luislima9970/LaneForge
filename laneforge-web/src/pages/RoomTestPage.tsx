@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./RoomTestPage.css";
 
-export default function RoomTestPage() {
+export function RoomTestPage() {
     const [roomInput, setRoomInput] = useState("");
     const [connectedRoomId, setConnectedRoomId] = useState("");
     const [status, setStatus] = useState("");

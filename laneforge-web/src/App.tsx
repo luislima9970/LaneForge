@@ -1,9 +1,15 @@
-import LoginPage from "./pages/LoginPage";
-import RoomTestPage from "./pages/RoomTestPage";
+import { pageRegistry } from "./page-registry";
 
 export default function App() {
-    return window.location.pathname === "/test-room"
-        ? <RoomTestPage />
-        : <LoginPage />;
-}
+    const Page = pageRegistry.get(window.location.pathname);
 
+    if (Page === undefined) {
+        return (
+            <main>
+                <h1>Page not found</h1>
+            </main>
+        );
+    }
+
+    return <Page />;
+}
