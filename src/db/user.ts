@@ -21,3 +21,22 @@ export async function findUserById(
     return new User(row.id, row.created_at, row.username);
 }
 
+export async function setInitialUsername(
+    db: D1Database,
+    userId: string,
+    username: string,
+): Promise<boolean> {
+    const result = await db.prepare(`
+        UPDATE users
+        SET username = ?
+        WHERE id = ?
+          AND username IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM users WHERE username = ? COLLATE NOCASE
+          )
+    `)
+        .bind(username, userId, username)
+        .run();
+
+    return result.meta.changes === 1;
+}

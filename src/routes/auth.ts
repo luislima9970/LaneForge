@@ -66,7 +66,7 @@ export async function getSessionUserId(
     );
 }
 
-async function startGoogleSignIn(url: URL, env: Env): Promise<Response> {
+export async function startGoogleSignIn(url: URL, env: Env): Promise<Response> {
     const state = randomToken();
     const verifier = randomToken();
     const digest = await sha256(verifier);
@@ -99,7 +99,7 @@ async function startGoogleSignIn(url: URL, env: Env): Promise<Response> {
     });
 }
 
-async function finishGoogleSignIn(
+export async function finishGoogleSignIn(
     request: Request,
     url: URL,
     env: Env,

@@ -7,10 +7,10 @@ export function getPageRedirect(
     }
 
     if (!user.isRegistrationComplete) {
-        return pathname === "/register" ? null : "/register";
+        return pathname === "/onboarding" ? null : "/onboarding";
     }
 
-    if (pathname === "/login" || pathname === "/register") {
+    if (pathname === "/login" || pathname === "/onboarding") {
         return "/";
     }
 
