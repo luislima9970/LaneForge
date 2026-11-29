@@ -1,11 +1,11 @@
 import type { ComponentType } from "react";
 import { LoginPage } from "./pages/LoginPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
-import { RoomTestPage } from "./pages/RoomTestPage";
+import { RoomPage } from "./pages/RoomPage";
+
 
 const pageRegistry: ReadonlyMap<string, ComponentType> = new Map([
     ["/login", LoginPage],
-    ["/room-test", RoomTestPage],
     ["/onboarding", OnboardingPage],
 ]);
 
@@ -14,6 +14,12 @@ export function renderPage(pathname: string) {
 
     if (Page) {
         return <Page />;
+    }
+
+    const roomId = /^\/rooms\/([a-zA-Z0-9-]+)$/.exec(pathname)?.[1];
+
+    if (roomId) {
+        return <RoomPage key={roomId} roomId={roomId} />;
     }
 
     return (
