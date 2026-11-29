@@ -1,0 +1,18 @@
+.home-create-room {
+    width: 100%;
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.home-create-room:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.home-error {
+    margin: 12px 0 0;
+    color: #ffb4a6;
+}
+
