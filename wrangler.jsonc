@@ -15,6 +15,12 @@
 			"tag": "v1"
 		}
 	],
+	"r2_buckets": [
+		{
+			"binding": "PROFILE_IMAGES",
+			"bucket_name": "laneforge-profile-images"
+		}
+	],
 	"assets": {
 		"binding": "ASSETS",
 		"not_found_handling": "single-page-application",

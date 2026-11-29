@@ -28,7 +28,7 @@ export function OnboardingPage() {
             }
 
             if (response.ok) {
-                window.location.replace("/room-test");
+                window.location.replace("/");
                 return;
             }
 

@@ -1,8 +1,9 @@
-
 CREATE TABLE users (
     id TEXT PRIMARY KEY NOT NULL,
     created_at INTEGER NOT NULL,
-    username TEXT COLLATE NOCASE UNIQUE
+    username TEXT COLLATE NOCASE UNIQUE,
+    avatar_key TEXT,
+    banner_key TEXT
 );
 
 CREATE TABLE sessions (
@@ -12,4 +13,3 @@ CREATE TABLE sessions (
 );
 
 CREATE INDEX sessions_user_id_idx ON sessions(user_id);
-
