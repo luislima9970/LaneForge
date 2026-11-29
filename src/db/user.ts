@@ -1,24 +1,39 @@
 import { User } from "../../models/user";
 
+type UserRow = {
+    id: string;
+    created_at: number;
+    username: string | null;
+    avatar_key: string | null;
+    banner_key: string | null;
+};
+
+type ProfileImageKind = "avatar" | "banner";
+
 export async function findUserById(
     db: D1Database,
     userId: string,
 ): Promise<User | null> {
-    const row = await db.prepare(`
-        SELECT id, created_at, username
-        FROM users
-        WHERE id = ?
-    `)
+    const row = await db
+        .prepare(`
+            SELECT id, created_at, username, avatar_key, banner_key
+            FROM users
+            WHERE id = ?
+        `)
         .bind(userId)
-        .first<{
-            id: string;
-            created_at: number;
-            username: string | null;
-        }>();
+        .first<UserRow>();
 
-    if (row === null) return null;
+    if (row === null) {
+        return null;
+    }
 
-    return new User(row.id, row.created_at, row.username);
+    return new User(
+        row.id,
+        row.created_at,
+        row.username,
+        row.avatar_key,
+        row.banner_key,
+    );
 }
 
 export async function setInitialUsername(
@@ -26,17 +41,38 @@ export async function setInitialUsername(
     userId: string,
     username: string,
 ): Promise<boolean> {
-    const result = await db.prepare(`
-        UPDATE users
-        SET username = ?
-        WHERE id = ?
-          AND username IS NULL
-          AND NOT EXISTS (
-              SELECT 1 FROM users WHERE username = ? COLLATE NOCASE
-          )
-    `)
+    const result = await db
+        .prepare(`
+            UPDATE users
+            SET username = ?
+            WHERE id = ?
+              AND username IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM users
+                  WHERE username = ? COLLATE NOCASE
+              )
+        `)
         .bind(username, userId, username)
         .run();
 
     return result.meta.changes === 1;
 }
+
+export async function updateProfileImageKey(
+    db: D1Database,
+    userId: string,
+    kind: ProfileImageKind,
+    key: string,
+): Promise<void> {
+    const sql = kind === "avatar"
+        ? "UPDATE users SET avatar_key = ? WHERE id = ?"
+        : "UPDATE users SET banner_key = ? WHERE id = ?";
+
+    const result = await db.prepare(sql).bind(key, userId).run();
+
+    if (result.meta.changes !== 1) {
+        throw new Error("Could not update the profile image.");
+    }
+}
+

@@ -2,6 +2,8 @@ import { finishGoogleSignIn, startGoogleSignIn } from "./auth";
 import { getCurrentUser } from "./current-user";
 import { chooseUsername } from "./onboarding";
 import { handleRoomRequest } from "./rooms";
+import { handleProfileImageRequest, uploadProfileImage } from "./profile-images";
+
 
 type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
@@ -35,6 +37,16 @@ const routes: ReadonlyMap<string, ApiRoute> = new Map<string, ApiRoute>([
         access: "signed-in",
         handle: (request, env, user) => chooseUsername(request, env, user.id),
     }],
+    ["PUT /api/me/profile-images/avatar", {
+        access: "complete-profile",
+        handle: (request, env, user) =>
+            uploadProfileImage(request, env, user.id, "avatar"),
+    }],
+    ["PUT /api/me/profile-images/banner", {
+        access: "complete-profile",
+        handle: (request, env, user) =>
+            uploadProfileImage(request, env, user.id, "banner"),
+    }],
 ]);
 
 export async function handleApiRequest(
@@ -66,5 +78,6 @@ export async function handleApiRequest(
 
     const roomResponse = await handleRoomRequest(request, env);
     return roomResponse ?? Response.json({ error: "Not found" }, { status: 404, headers });
+
 }
 
