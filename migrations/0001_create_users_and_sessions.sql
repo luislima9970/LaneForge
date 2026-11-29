@@ -1,7 +1,8 @@
--- Migration number: 0001 	 2026-11-28T21:24:02.333Z
+
 CREATE TABLE users (
     id TEXT PRIMARY KEY NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    username TEXT COLLATE NOCASE UNIQUE
 );
 
 CREATE TABLE sessions (
