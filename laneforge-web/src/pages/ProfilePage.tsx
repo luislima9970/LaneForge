@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useProfile } from "../hooks/useProfile";
 import type { Profile } from "../hooks/useProfile";
+import { BackgroundEffect } from "../effects/BackgroundEffect";
 import "./ProfilePage.css";
 
 type ProfileViewProps = {
@@ -80,7 +81,8 @@ export function ProfilePage() {
         useProfile();
 
     return (
-        <main className="profile-page">
+        <main className="profile-page" style={{ isolation: "isolate" }}>
+            <BackgroundEffect effectId="shooting-stars"/>
             <div className="profile-content">
                 <a className="profile-back" href="/">Back to home</a>
 

@@ -2,19 +2,9 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getEffectAssetUrls } from "./effectAssets";
 
-type SpriteFrame = {
-    frame: { x: number; y: number; w: number; h: number };
-    duration: number;
-};
+import type { Animation } from "./animation";
 
-type Animation = {
-    frames: SpriteFrame[];
-    meta: {
-        pixelfx: {
-            frameSize: [number, number];
-        };
-    };
-};
+
 
 type ScreenEffectProps = {
     effectId: string;
