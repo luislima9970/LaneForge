@@ -82,7 +82,7 @@ export function ProfilePage() {
 
     return (
         <main className="profile-page" style={{ isolation: "isolate" }}>
-            <BackgroundEffect effectId="shooting-stars"/>
+            <BackgroundEffect effectId="forge-sky"/>
             <div className="profile-content">
                 <a className="profile-back" href="/">Back to home</a>
 
