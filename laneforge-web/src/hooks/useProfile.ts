@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import type { Avatar } from "../../../models/avatar";
 
-type Profile = {
+export type Profile = {
     userId: string;
     username: string | null;
+    equippedAvatar: Avatar | null;
+    unlockedAvatars: Avatar[];
 };
 
 export function useProfile() {
@@ -37,6 +40,10 @@ export function useProfile() {
                 setProfile({
                     userId: user.userId,
                     username: typeof user.username === "string" ? user.username : null,
+                    equippedAvatar: user.equippedAvatar ?? null,
+                    unlockedAvatars: Array.isArray(user.unlockedAvatars)
+                        ? user.unlockedAvatars
+                        : [],
                 });
             } catch {
                 if (!controller.signal.aborted) {
