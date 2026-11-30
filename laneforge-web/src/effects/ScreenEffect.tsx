@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { getEffectAssetUrls } from "./effectAssets";
 
 type SpriteFrame = {
     frame: { x: number; y: number; w: number; h: number };
@@ -36,15 +37,15 @@ export function ScreenEffect({ effectId, x, y, width, onDone }: ScreenEffectProp
         }
 
         const controller = new AbortController();
-        const folder = `/effects/${encodeURIComponent(effectId)}`;
+        const { sheetUrl, animationUrl } = getEffectAssetUrls(effectId);
         let animationRequest = 0;
 
         async function play(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
             const sheet = new Image();
-            sheet.src = `${folder}/sheet.png`;
+            sheet.src = sheetUrl;
 
             const [response] = await Promise.all([
-                fetch(`${folder}/animation.json`, { signal: controller.signal }),
+                fetch(animationUrl, { signal: controller.signal }),
                 sheet.decode(),
             ]);
 
