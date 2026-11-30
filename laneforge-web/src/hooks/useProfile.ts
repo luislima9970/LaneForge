@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Avatar } from "../../../models/avatar";
+import { getProfile, updateAvatar } from "../api/profile";
 
 export type Profile = {
     userId: string;
@@ -12,15 +13,16 @@ export function useProfile() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
+    const [savingAvatar, setSavingAvatar] = useState(false);
+    const [avatarError, setAvatarError] = useState("");
+    const avatarRequestInProgress = useRef(false);
 
     useEffect(() => {
         const controller = new AbortController();
 
         async function loadProfile() {
             try {
-                const response = await fetch("/api/me", {
-                    signal: controller.signal,
-                });
+                const response = await getProfile(controller.signal);
 
                 if (response.status === 401) {
                     window.location.replace("/login");
@@ -60,6 +62,48 @@ export function useProfile() {
         return () => controller.abort();
     }, []);
 
-    return { profile, loading, loadError };
+    async function selectAvatar(avatar: Avatar): Promise<void> {
+        if (
+            !profile ||
+            avatarRequestInProgress.current ||
+            profile.equippedAvatar?.id === avatar.id
+        ) {
+            return;
+        }
+
+        avatarRequestInProgress.current = true;
+        setSavingAvatar(true);
+        setAvatarError("");
+
+        try {
+            const response = await updateAvatar(avatar.id);
+
+            if (response.status === 401) {
+                window.location.replace("/login");
+                return;
+            }
+
+            if (!response.ok) {
+                const result = await response.json().catch(() => null);
+                setAvatarError(
+                    typeof result?.error === "string"
+                        ? result.error
+                        : "Could not change your avatar. Try again.",
+                );
+                return;
+            }
+
+            setProfile((current) =>
+                current ? { ...current, equippedAvatar: avatar } : current,
+            );
+        } catch {
+            setAvatarError("Could not connect to LaneForge. Try again.");
+        } finally {
+            avatarRequestInProgress.current = false;
+            setSavingAvatar(false);
+        }
+    }
+
+    return { profile, loading, loadError, selectAvatar, savingAvatar, avatarError };
 }
 

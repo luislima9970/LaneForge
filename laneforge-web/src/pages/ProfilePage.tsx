@@ -3,7 +3,16 @@ import { useProfile } from "../hooks/useProfile";
 import type { Profile } from "../hooks/useProfile";
 import "./ProfilePage.css";
 
-function ProfileView({ profile }: { profile: Profile }) {
+type ProfileViewProps = {
+    profile: Profile;
+} & Pick<ReturnType<typeof useProfile>, "selectAvatar" | "savingAvatar" | "avatarError">;
+
+function ProfileView({
+    profile,
+    selectAvatar,
+    savingAvatar,
+    avatarError,
+}: ProfileViewProps) {
     const avatarDialog = useRef<HTMLDialogElement>(null);
     const initials = profile.username?.slice(0, 2).toUpperCase() ?? "?";
 
@@ -13,7 +22,7 @@ function ProfileView({ profile }: { profile: Profile }) {
                 <button
                     className="profile-avatar-trigger"
                     type="button"
-                    aria-label="View your avatars"
+                    aria-label="Choose your avatar"
                     aria-haspopup="dialog"
                     onClick={() => avatarDialog.current?.showModal()}
                 >
@@ -34,17 +43,29 @@ function ProfileView({ profile }: { profile: Profile }) {
                     <p>No avatars unlocked yet.</p>
                 ) : (
                     <ul className="profile-avatar-grid">
-                        {profile.unlockedAvatars.map((avatar) => (
-                            <li key={avatar.id}>
-                                <img src={avatar.imageUrl} alt="" />
-                                <span>{avatar.label}</span>
-                                {avatar.id === profile.equippedAvatar?.id && (
-                                    <strong>Equipped</strong>
-                                )}
-                            </li>
-                        ))}
+                        {profile.unlockedAvatars.map((avatar) => {
+                            const equipped = avatar.id === profile.equippedAvatar?.id;
+
+                            return (
+                                <li key={avatar.id}>
+                                    <button
+                                        type="button"
+                                        aria-pressed={equipped}
+                                        disabled={savingAvatar || equipped}
+                                        onClick={() => void selectAvatar(avatar)}
+                                    >
+                                        <img src={avatar.imageUrl} alt="" />
+                                        <span>{avatar.label}</span>
+                                        {equipped && <strong>Equipped</strong>}
+                                    </button>
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
+
+                {savingAvatar && <p role="status">Saving avatar…</p>}
+                {avatarError && <p className="profile-error" role="alert">{avatarError}</p>}
 
                 <form method="dialog">
                     <button type="submit">Close</button>
@@ -55,7 +76,8 @@ function ProfileView({ profile }: { profile: Profile }) {
 }
 
 export function ProfilePage() {
-    const { profile, loading, loadError } = useProfile();
+    const { profile, loading, loadError, selectAvatar, savingAvatar, avatarError } =
+        useProfile();
 
     return (
         <main className="profile-page">
@@ -64,7 +86,15 @@ export function ProfilePage() {
 
                 {loading && <p role="status">Loading profile…</p>}
                 {loadError && <p className="profile-error" role="alert">{loadError}</p>}
-                {profile && <ProfileView profile={profile} />}
+
+                {profile && (
+                    <ProfileView
+                        profile={profile}
+                        selectAvatar={selectAvatar}
+                        savingAvatar={savingAvatar}
+                        avatarError={avatarError}
+                    />
+                )}
             </div>
         </main>
     );

@@ -96,4 +96,23 @@ export async function listUnlockedAvatars(
     return results;
 }
 
+export async function equipAvatar(
+    db: D1Database,
+    userId: string,
+    avatarId: string,
+): Promise<boolean> {
+    const result = await db.prepare(`
+        UPDATE users
+        SET avatar_key = ?
+        WHERE id = ?
+          AND EXISTS (
+              SELECT 1
+              FROM user_avatars
+              WHERE user_id = users.id AND avatar_id = ?
+          )
+    `)
+        .bind(avatarId, userId, avatarId)
+        .run();
 
+    return result.meta.changes === 1;
+}

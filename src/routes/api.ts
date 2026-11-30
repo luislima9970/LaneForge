@@ -3,6 +3,7 @@ import { finishGoogleSignIn, startGoogleSignIn } from "./auth";
 import { getCurrentUser } from "./current-user";
 import { chooseUsername } from "./onboarding";
 import { handleRoomRequest } from "./rooms";
+import { selectAvatar } from "./avatars";
 
 type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
@@ -45,6 +46,10 @@ const routes: ReadonlyMap<string, ApiRoute> = new Map<string, ApiRoute>([
     ["POST /api/onboarding/username", {
         access: "signed-in",
         handle: (request, env, user) => chooseUsername(request, env, user.id),
+    }],
+    ["PUT /api/me/avatar", {
+        access: "complete-profile",
+        handle: (request, env, user) => selectAvatar(request, env, user.id),
     }],
 ]);
 
