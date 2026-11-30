@@ -1,4 +1,5 @@
 import { User } from "../../models/user";
+import type { Avatar } from "../../models/avatar";
 
 type UserRow = {
     id: string;
@@ -75,4 +76,24 @@ export async function updateProfileImageKey(
         throw new Error("Could not update the profile image.");
     }
 }
+
+
+export async function listUnlockedAvatars(
+    db: D1Database,
+    userId: string,
+): Promise<Avatar[]> {
+    const { results } = await db
+        .prepare(`
+            SELECT avatars.id, avatars.label, avatars.image_url AS imageUrl
+            FROM user_avatars
+            JOIN avatars ON avatars.id = user_avatars.avatar_id
+            WHERE user_avatars.user_id = ?
+            ORDER BY avatars.label, avatars.id
+        `)
+        .bind(userId)
+        .all<Avatar>();
+
+    return results;
+}
+
 
