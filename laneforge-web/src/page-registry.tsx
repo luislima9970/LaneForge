@@ -3,7 +3,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { RoomPage } from "./pages/RoomPage";
 import { HomePage } from "./pages/HomePage";
-import { ProfilePage } from "./pages/ProfilePage";
+import { ProfilePage } from "./pages/profile/ProfilePage";
 
 const pageRegistry: ReadonlyMap<string, ComponentType> = new Map([
     ["/login", LoginPage],

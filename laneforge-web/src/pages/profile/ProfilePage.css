@@ -1,0 +1,316 @@
+/* ---------- tokens ---------- */
+.profile-page {
+  --bg-deep: #0a0a1a;
+  --panel: #12132b;
+  --panel-border: #2a2d5a;
+  --gold: #e6b85c;
+  --gold-soft: #c99a45;
+  --plum: #4a1f3a;
+  --text: #f3ead2;
+  --text-dim: #a9a6c4;
+  --danger: #ff7a7a;
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: ui-monospace, "Courier New", monospace;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- layout ---------- */
+.profile-content {
+  position: relative;
+  z-index: 1;
+  width: min(900px, 100% - 2rem);
+  margin-inline: auto;
+  padding: 3rem 0 4rem;
+}
+
+.profile-back {
+  display: inline-block;
+  margin-bottom: 2rem;
+  color: var(--gold);
+  text-decoration: none;
+  border-bottom: 1px solid var(--gold-soft);
+}
+.profile-back:hover,
+.profile-back:focus-visible {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+
+/* ---------- header ---------- */
+.profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 1.5rem 1.75rem;
+  background: rgba(13, 15, 43, 0.85);
+  border: 4px solid var(--gold);
+  box-shadow:
+    inset 0 0 0 4px #07081a,
+    inset 0 0 0 6px var(--gold-soft),
+    8px 8px 0 rgba(0, 0, 0, 0.55);
+}
+
+.profile-heading h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-weight: 800;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+  overflow-wrap: anywhere;
+}
+.profile-at {
+  color: var(--text-dim);
+}
+
+.profile-avatar-trigger {
+  position: relative;
+  flex: none;
+  width: 7.5rem;
+  height: 7.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.profile-avatar-circle {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border: 4px solid var(--gold);
+  border-radius: 50%;
+  background: var(--plum);
+  color: var(--gold);
+  font-size: 2rem;
+  font-weight: 800;
+  overflow: hidden;
+  box-shadow: 0 0 24px rgba(230, 184, 92, 0.3);
+  transition: box-shadow 150ms ease;
+}
+.profile-avatar-circle img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.profile-avatar-edit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border: 3px solid #07081a;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--bg-deep);
+  font-size: 1rem;
+  font-weight: 800;
+  transition: background 150ms ease;
+}
+.profile-avatar-trigger:hover .profile-avatar-circle,
+.profile-avatar-trigger:focus-visible .profile-avatar-circle {
+  box-shadow: 0 0 34px rgba(230, 184, 92, 0.55);
+}
+.profile-avatar-trigger:hover .profile-avatar-edit {
+  background: var(--text);
+}
+
+/* ---------- avatar dialog ---------- */
+.avatar-dialog {
+  width: min(720px, 100% - 2rem);
+  padding: 0;
+  border: 4px solid var(--gold);
+  border-radius: 0;
+  background: #0d0f2b;
+  color: var(--text);
+  font-family: inherit;
+  box-shadow:
+    inset 0 0 0 4px #07081a,
+    inset 0 0 0 6px var(--gold-soft),
+    10px 10px 0 rgba(0, 0, 0, 0.55);
+}
+.avatar-dialog::backdrop {
+  background: rgba(4, 5, 16, 0.75);
+}
+.avatar-dialog-body {
+  padding: 1.75rem 1.5rem 1.5rem;
+}
+
+.avatar-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px dashed var(--panel-border);
+}
+.avatar-dialog-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.avatar-dialog-close {
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--gold-soft);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gold);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.avatar-dialog-close:hover {
+  background: var(--gold);
+  color: var(--bg-deep);
+}
+
+/* big circle | grid of circles */
+.avatar-layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 2rem;
+  align-items: center;
+}
+
+.avatar-preview {
+  width: 200px;
+  aspect-ratio: 1;
+  border: 4px solid var(--gold);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--plum);
+  box-shadow: 0 0 28px rgba(230, 184, 92, 0.3);
+  transition: opacity 150ms ease;
+}
+.avatar-preview[data-saving="true"] {
+  opacity: 0.6;
+}
+.avatar-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;          /* fills the circle, no padding */
+  image-rendering: pixelated;
+}
+
+.profile-avatar-grid {
+  list-style: none;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 1rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: 0.5rem;            /* room for the check badge */
+}
+.profile-avatar-grid button {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 3px solid var(--panel-border);
+  border-radius: 50%;
+  background: var(--plum);
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+.profile-avatar-grid button:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+.profile-avatar-grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  image-rendering: pixelated;
+}
+
+/* equipped: gold ring + check */
+.profile-avatar-grid button[aria-pressed="true"] {
+  border-color: var(--gold);
+  cursor: default;
+}
+.profile-avatar-grid button[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  place-items: center;
+  border: 2px solid #07081a;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--bg-deep);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.profile-avatar-grid button:disabled:not([aria-pressed="true"]) {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.avatar-empty {
+  margin: 0;
+  padding: 1.5rem 0;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* ---------- shared ---------- */
+.profile-error {
+  color: var(--danger);
+}
+
+.profile-page :focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* ---------- small screens ---------- */
+@media (max-width: 620px) {
+  .avatar-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 1.5rem;
+  }
+  .avatar-preview {
+    width: 150px;
+  }
+}
+
+@media (max-width: 520px) {
+  .profile-heading {
+    flex-direction: column;
+    text-align: center;
+  }
+  .profile-avatar-trigger {
+    width: 6rem;
+    height: 6rem;
+  }
+}
+
