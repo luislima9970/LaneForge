@@ -27,7 +27,7 @@ export function ProfileHeader({ profile, onAvatarClick }: Props) {
       <h1>
         {profile.username ? (
           <>
-            <span className="profile-at">@</span>
+            <span className="profile-at"></span>
             {profile.username}
           </>
         ) : (
