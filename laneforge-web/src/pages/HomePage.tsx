@@ -1,22 +1,17 @@
 import { useState } from "react";
 import logoUrl from "../../../docs/logo.png";
-import "./HomePage.css";
 import { BackgroundEffect } from "../effects/BackgroundEffect";
+import "./HomePage.css";
 
 type HomePageProps = {
-    onRoomCreated: (roomId: string) => void;
+    navigate: (path: string) => void;
     transitioning: boolean;
 };
 
-export function HomePage({ onRoomCreated, transitioning }: HomePageProps) {
+export function HomePage({ navigate, transitioning }: HomePageProps) {
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState("");
     const busy = creating || transitioning;
-    const buttonLabel = transitioning
-        ? "Entering room…"
-        : creating
-            ? "Creating room…"
-            : "Create room";
 
     async function createRoom() {
         if (busy) return;
@@ -51,7 +46,7 @@ export function HomePage({ onRoomCreated, transitioning }: HomePageProps) {
                 return;
             }
 
-            onRoomCreated(roomId);
+            navigate(`/rooms/${encodeURIComponent(roomId)}`);
         } catch {
             setError("Could not connect to LaneForge. Please try again.");
         } finally {
@@ -62,10 +57,16 @@ export function HomePage({ onRoomCreated, transitioning }: HomePageProps) {
     return (
         <main className="game-home">
             <BackgroundEffect effectId="forge-sky" />
+
             <nav className="game-home-nav" aria-label="Game navigation">
-                <a className="game-home-profile" href="/profile">
+                <button
+                    className="game-home-profile"
+                    type="button"
+                    onClick={() => navigate("/profile")}
+                    disabled={busy}
+                >
                     Profile
-                </a>
+                </button>
             </nav>
 
             <section className="game-home-lobby" aria-labelledby="home-title">
@@ -84,7 +85,7 @@ export function HomePage({ onRoomCreated, transitioning }: HomePageProps) {
                         onClick={createRoom}
                         disabled={busy}
                     >
-                        {buttonLabel}
+                        {creating ? "Creating room…" : "Create room"}
                     </button>
 
                     {error && <p className="home-error" role="alert">{error}</p>}

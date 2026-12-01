@@ -12,5 +12,11 @@ export const screenTransitions: Partial<Record<ScreenPair, TransitionConfig>> = 
         effectId: "burn-reveal",
         coverFrame: 22,
     },
+    "home->profile": {
+        effectId: "diamond-wipe",
+        coverFrame: 22,
+    }
 };
+
+
 

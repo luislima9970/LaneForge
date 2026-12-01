@@ -5,14 +5,10 @@ import { useScreenTransitions } from "./hooks/useScreenTransition";
 export default function App() {
     const { pathname, transition, navigate } = useScreenTransitions();
 
-    function handleRoomCreated(roomId: string) {
-        navigate(`/rooms/${encodeURIComponent(roomId)}`);
-    }
-
     return (
         <>
             {renderPage(pathname, {
-                onRoomCreated: handleRoomCreated,
+                navigate,
                 transitioning: transition !== null,
             })}
 
