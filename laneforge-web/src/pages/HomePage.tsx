@@ -1,6 +1,7 @@
 import { useState } from "react";
-import "./LoginPage.css";
+import logoUrl from "../../../docs/logo.png";
 import "./HomePage.css";
+import { BackgroundEffect } from "../effects/BackgroundEffect";
 
 type HomePageProps = {
     onRoomCreated: (roomId: string) => void;
@@ -10,9 +11,15 @@ type HomePageProps = {
 export function HomePage({ onRoomCreated, transitioning }: HomePageProps) {
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState("");
+    const busy = creating || transitioning;
+    const buttonLabel = transitioning
+        ? "Entering room…"
+        : creating
+            ? "Creating room…"
+            : "Create room";
 
     async function createRoom() {
-        if (creating || transitioning) return;
+        if (busy) return;
 
         setCreating(true);
         setError("");
@@ -46,31 +53,42 @@ export function HomePage({ onRoomCreated, transitioning }: HomePageProps) {
 
             onRoomCreated(roomId);
         } catch {
-            setError("Could not connect to Laneforge. Please try again.");
+            setError("Could not connect to LaneForge. Please try again.");
         } finally {
             setCreating(false);
         }
     }
 
     return (
-        <main className="login-page">
-            <section className="login-panel" aria-labelledby="home-title">
-                <h1 id="home-title" className="login-title">Laneforge</h1>
+        <main className="game-home">
+            <BackgroundEffect effectId="forge-sky" />
+            <nav className="game-home-nav" aria-label="Game navigation">
+                <a className="game-home-profile" href="/profile">
+                    Profile
+                </a>
+            </nav>
 
-                <p className="login-description">
-                    Create a room, then share its link with a friend.
-                </p>
+            <section className="game-home-lobby" aria-labelledby="home-title">
+                <h1 id="home-title" className="game-home-title">
+                    <img src={logoUrl} alt="LaneForge" />
+                </h1>
 
-                <button
-                    className="login-google-link home-create-room"
-                    type="button"
-                    onClick={createRoom}
-                    disabled={creating || transitioning}
-                >
-                    {creating ? "Creating room…" : "Create room"}
-                </button>
+                <div className="game-home-play">
+                    <p className="game-home-description">
+                        Invite a friend to a private room.
+                    </p>
 
-                {error && <p className="home-error" role="alert">{error}</p>}
+                    <button
+                        className="home-create-room"
+                        type="button"
+                        onClick={createRoom}
+                        disabled={busy}
+                    >
+                        {buttonLabel}
+                    </button>
+
+                    {error && <p className="home-error" role="alert">{error}</p>}
+                </div>
             </section>
         </main>
     );

@@ -1,9 +1,105 @@
-.home-create-room {
-    width: 100%;
-    border: 0;
-    font: inherit;
+.game-home {
+    --home-ink: #171524;
+    --home-gold: #e6b85c;
+
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: clamp(1rem, 4vw, 3rem);
+    background-color: #fff;
+    color: var(--home-ink);
+    font-family: ui-monospace, "Courier New", monospace;
+}
+
+.game-home-nav {
+    display: flex;
+    justify-content: flex-end;
+    width: min(100%, 72rem);
+    margin-inline: auto;
+}
+
+.game-home-profile {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 1rem;
+    border: 2px solid var(--home-ink);
+    background-color: #fff;
+    color: var(--home-ink);
+    font-size: 0.875rem;
     font-weight: 700;
+    text-decoration: none;
+}
+
+.game-home-profile:hover {
+    background-color: #f7eedc;
+}
+
+.game-home-lobby {
+    align-self: center;
+    justify-self: center;
+    display: grid;
+    justify-items: center;
+    gap: clamp(1.5rem, 5vw, 3rem);
+    width: min(100%, 44rem);
+    padding-block: 2rem 5rem;
+    text-align: center;
+}
+
+.game-home-title {
+    width: 100%;
+    margin: 0;
+}
+
+.game-home-title img {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.game-home-play {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    width: min(100%, 24rem);
+}
+
+.game-home-description,
+.home-error {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.game-home-description {
+    color: #514a5e;
+}
+
+.home-create-room {
+    box-sizing: border-box;
+    width: min(100%, 18rem);
+    min-height: 3.5rem;
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--home-ink);
+    background-color: var(--home-gold);
+    box-shadow: 4px 4px 0 var(--home-ink);
+    color: var(--home-ink);
+    font: inherit;
+    font-weight: 800;
     cursor: pointer;
+}
+
+.home-create-room:hover:enabled {
+    background-color: #f4cb7a;
+}
+
+.home-create-room:active:enabled {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 var(--home-ink);
 }
 
 .home-create-room:disabled {
@@ -11,8 +107,19 @@
     cursor: wait;
 }
 
+.game-home :focus-visible {
+    outline: 3px solid #735010;
+    outline-offset: 4px;
+}
+
 .home-error {
-    margin: 12px 0 0;
-    color: #ffb4a6;
+    color: #a12621;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 480px) {
+    .game-home-lobby {
+        padding-block-end: 3rem;
+    }
 }
 
