@@ -1,4 +1,5 @@
 import { setInitialUsername } from "../db/user";
+import { rejectCrossOriginRequest } from "./csrf";
 
 export async function chooseUsername(
     request: Request,
@@ -7,12 +8,8 @@ export async function chooseUsername(
 ): Promise<Response> {
     const headers = { "Cache-Control": "no-store" };
 
-    if (request.headers.get("Origin") !== new URL(request.url).origin) {
-        return Response.json(
-            { error: "Invalid origin" },
-            { status: 403, headers },
-        );
-    }
+    const crossOriginResponse = rejectCrossOriginRequest(request);
+    if (crossOriginResponse) return crossOriginResponse;
 
     const form = await request.formData().catch(() => null);
     const value = form?.get("username");

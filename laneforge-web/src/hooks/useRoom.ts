@@ -69,11 +69,6 @@ export function useRoom(roomId: string) {
     const [leaveError, setLeaveError] = useState("");
 
     useEffect(() => {
-        setRoom(null);
-        setSeat(null);
-        setError("");
-        setLeaveError("");
-
         const url = new URL(
             `/api/rooms/${encodeURIComponent(roomId)}/socket`,
             window.location.origin,

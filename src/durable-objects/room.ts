@@ -60,7 +60,13 @@ export class MyDurableObject extends DurableObject<Env> {
         return new Response(null, { status: 101, webSocket: client });
     }
 
-    async webSocketClose(socket: WebSocket): Promise<void> {
+    async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
+        if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) {
+            socket.close(code, reason);
+        } else {
+            socket.close();
+        }
+
         await this.broadcastRoomStatus(socket);
     }
 

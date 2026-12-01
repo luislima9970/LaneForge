@@ -1,4 +1,5 @@
 import { getSessionUserId } from "./auth";
+import { rejectCrossOriginRequest } from "./csrf";
 
 export async function handleRoomRequest(
     request: Request,
@@ -19,6 +20,9 @@ export async function handleRoomRequest(
     if (!isCreateRoom && !socketRoomId && !leaveRoomId) {
         return undefined;
     }
+
+    const crossOriginResponse = rejectCrossOriginRequest(request);
+    if (crossOriginResponse) return crossOriginResponse;
 
     const userId = await getSessionUserId(request, env);
 

@@ -1,4 +1,5 @@
 import { equipAvatar } from "../db/user";
+import { rejectCrossOriginRequest } from "./csrf";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -7,9 +8,8 @@ export async function selectAvatar(
     env: Env,
     userId: string,
 ): Promise<Response> {
-    if (request.headers.get("Origin") !== new URL(request.url).origin) {
-        return Response.json({ error: "Invalid origin" }, { status: 403, headers });
-    }
+    const crossOriginResponse = rejectCrossOriginRequest(request);
+    if (crossOriginResponse) return crossOriginResponse;
 
     const body: unknown = await request.json().catch(() => null);
     const avatarId =
