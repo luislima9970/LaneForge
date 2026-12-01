@@ -1,15 +1,16 @@
-export type Screen = "home" | "profile";
+export type Screen = "home" | "profile" | "room";
 
 type ScreenPair = `${Screen}->${Screen}`;
 
-type TransitionConfig = {
+export type TransitionConfig = {
     effectId: string;
     coverFrame: number;
 };
 
 export const screenTransitions: Partial<Record<ScreenPair, TransitionConfig>> = {
-    "home->profile": {
+    "home->room": {
         effectId: "diamond-wipe",
         coverFrame: 22,
     },
 };
+

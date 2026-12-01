@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentProps, ComponentType } from "react";
 import { LoginPage } from "./pages/LoginPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { RoomPage } from "./pages/RoomPage";
@@ -9,10 +9,13 @@ const pageRegistry: ReadonlyMap<string, ComponentType> = new Map([
     ["/login", LoginPage],
     ["/onboarding", OnboardingPage],
     ["/profile", ProfilePage],
-    ["/",HomePage],
 ]);
 
-export function renderPage(pathname: string) {
+export function renderPage(pathname: string, homeProps: ComponentProps<typeof HomePage>) {
+    if (pathname === "/") {
+        return <HomePage {...homeProps} />;
+    }
+
     const Page = pageRegistry.get(pathname);
 
     if (Page) {
@@ -31,3 +34,4 @@ export function renderPage(pathname: string) {
         </main>
     );
 }
+

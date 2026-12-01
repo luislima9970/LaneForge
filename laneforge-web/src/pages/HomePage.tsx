@@ -2,12 +2,17 @@ import { useState } from "react";
 import "./LoginPage.css";
 import "./HomePage.css";
 
-export function HomePage() {
+type HomePageProps = {
+    onRoomCreated: (roomId: string) => void;
+    transitioning: boolean;
+};
+
+export function HomePage({ onRoomCreated, transitioning }: HomePageProps) {
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState("");
 
     async function createRoom() {
-        if (creating) return;
+        if (creating || transitioning) return;
 
         setCreating(true);
         setError("");
@@ -35,11 +40,11 @@ export function HomePage() {
             const roomId = body?.id;
 
             if (typeof roomId !== "string" || !/^[a-zA-Z0-9-]+$/.test(roomId)) {
-                setError("The server did not return a valid room ID. ");
+                setError("The server did not return a valid room ID.");
                 return;
             }
 
-            window.location.assign(`/rooms/${encodeURIComponent(roomId)}`);
+            onRoomCreated(roomId);
         } catch {
             setError("Could not connect to Laneforge. Please try again.");
         } finally {
@@ -60,7 +65,7 @@ export function HomePage() {
                     className="login-google-link home-create-room"
                     type="button"
                     onClick={createRoom}
-                    disabled={creating}
+                    disabled={creating || transitioning}
                 >
                     {creating ? "Creating room…" : "Create room"}
                 </button>
@@ -70,3 +75,4 @@ export function HomePage() {
         </main>
     );
 }
+
