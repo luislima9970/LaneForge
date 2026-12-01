@@ -11,8 +11,8 @@ type StartingMatchProps = {
 
 export function StartingMatch({ startsAt, players }: StartingMatchProps) {
     const [now, setNow] = useState(() => Date.now());
-    const seconds = Math.max(0, Math.ceil((startsAt - now) / 1000));
     const [host, guest] = players;
+    const seconds = Math.max(0, Math.ceil((startsAt - now) / 1000));
 
     useEffect(() => {
         const timer = window.setInterval(() => setNow(Date.now()), 100);
@@ -50,7 +50,7 @@ export function StartingMatch({ startsAt, players }: StartingMatchProps) {
                     {seconds > 0 ? (
                         <>
                             <span>Match starts in</span>
-                            <strong key={seconds} className="starting-match-number">
+                            <strong className="starting-match-number">
                                 {seconds}
                             </strong>
                         </>

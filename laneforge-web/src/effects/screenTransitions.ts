@@ -9,7 +9,7 @@ export type TransitionConfig = {
 
 export const screenTransitions: Partial<Record<ScreenPair, TransitionConfig>> = {
     "home->room": {
-        effectId: "diamond-wipe",
+        effectId: "burn-reveal",
         coverFrame: 22,
     },
 };
