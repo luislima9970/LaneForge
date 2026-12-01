@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import { advanceMatch } from "../match/lifecycle";
+import type { MatchState } from "../match/state";
 
 type Seat = 1 | 2;
 
@@ -6,12 +8,12 @@ type RoomState = {
     createdAt: number;
     player1UserId: string;
     player2UserId: string | null;
+    match?: MatchState;
 };
 
 type SeatResult = Seat | "not-found" | "full";
 
 export class MyDurableObject extends DurableObject<Env> {
-
     async initialize(hostUserId: string): Promise<void> {
         await this.ctx.storage.transaction(async (txn) => {
             const existingRoom = await txn.get<RoomState>("room");
@@ -21,6 +23,7 @@ export class MyDurableObject extends DurableObject<Env> {
                 createdAt: Date.now(),
                 player1UserId: hostUserId,
                 player2UserId: null,
+                match: { phase: "waiting" },
             });
         });
     }
@@ -50,13 +53,37 @@ export class MyDurableObject extends DurableObject<Env> {
 
         this.ctx.acceptWebSocket(server, [`seat:${seat}`]);
         server.send(JSON.stringify({ type: "joined", seat }));
-        this.broadcastRoomStatus();
+        await this.broadcastRoomStatus();
 
         return new Response(null, { status: 101, webSocket: client });
     }
 
-    webSocketClose(socket: WebSocket): void {
-        this.broadcastRoomStatus(socket);
+    async webSocketClose(socket: WebSocket): Promise<void> {
+        await this.broadcastRoomStatus(socket);
+    }
+
+    async alarm(): Promise<void> {
+        const started = await this.ctx.storage.transaction(async (txn) => {
+            const room = await txn.get<RoomState>("room");
+
+            if (!room || room.match?.phase !== "starting") return false;
+
+            const match = advanceMatch(room.match, {
+                type: "countdown_elapsed",
+                now: Date.now(),
+            });
+
+            if (match.phase === "starting") {
+                await txn.setAlarm(match.startsAt);
+                return false;
+            }
+
+            room.match = match;
+            await txn.put("room", room);
+            return true;
+        });
+
+        if (started) await this.broadcastRoomStatus();
     }
 
     private async claimSeat(userId: string): Promise<SeatResult> {
@@ -68,14 +95,27 @@ export class MyDurableObject extends DurableObject<Env> {
             if (room.player2UserId === userId) return 2;
             if (room.player2UserId !== null) return "full";
 
+            const match = advanceMatch(room.match ?? { phase: "waiting" }, {
+                type: "guest_joined",
+                now: Date.now(),
+            });
+
             room.player2UserId = userId;
+            room.match = match;
             await txn.put("room", room);
+
+            if (match.phase === "starting") {
+                await txn.setAlarm(match.startsAt);
+            }
 
             return 2;
         });
     }
 
-    private broadcastRoomStatus(disconnectedSocket?: WebSocket): void {
+    private async broadcastRoomStatus(disconnectedSocket?: WebSocket): Promise<void> {
+        const room = await this.ctx.storage.get<RoomState>("room");
+        if (!room) return;
+
         const openSockets = this.ctx.getWebSockets().filter(
             (socket) =>
                 socket !== disconnectedSocket &&
@@ -89,13 +129,16 @@ export class MyDurableObject extends DurableObject<Env> {
             ),
         );
 
-        const message = JSON.stringify({ type: "room_status", onlineSeats });
+        const message = JSON.stringify({
+            type: "room_status",
+            onlineSeats,
+            match: room.match ?? { phase: "waiting" },
+        });
 
         for (const socket of openSockets) {
             socket.send(message);
         }
     }
-
 
     async leave(userId: string): Promise<"left" | "closed" | "not-found"> {
         return this.ctx.blockConcurrencyWhile(async () => {
@@ -103,7 +146,8 @@ export class MyDurableObject extends DurableObject<Env> {
             if (!room) return "not-found";
 
             if (room.player1UserId === userId) {
-                await this.ctx.storage.delete("room");
+                await this.ctx.storage.deleteAlarm();
+                await this.ctx.storage.deleteAll();
 
                 for (const socket of this.ctx.getWebSockets()) {
                     if (socket.readyState === WebSocket.OPEN) {
@@ -118,7 +162,9 @@ export class MyDurableObject extends DurableObject<Env> {
             if (room.player2UserId !== userId) return "not-found";
 
             room.player2UserId = null;
+            room.match = { phase: "waiting" };
             await this.ctx.storage.put("room", room);
+            await this.ctx.storage.deleteAlarm();
 
             for (const socket of this.ctx.getWebSockets("seat:2")) {
                 if (socket.readyState === WebSocket.OPEN) {
@@ -126,7 +172,7 @@ export class MyDurableObject extends DurableObject<Env> {
                 }
             }
 
-            this.broadcastRoomStatus();
+            await this.broadcastRoomStatus();
             return "left";
         });
     }
