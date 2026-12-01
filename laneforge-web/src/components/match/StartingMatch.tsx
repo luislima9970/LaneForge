@@ -7,9 +7,18 @@ import "./StartingMatch.css";
 type StartingMatchProps = {
     startsAt: number;
     players: RoomPlayers;
+    onLeave: () => Promise<void>;
+    leaving: boolean;
+    leaveError: string;
 };
 
-export function StartingMatch({ startsAt, players }: StartingMatchProps) {
+export function StartingMatch({
+    startsAt,
+    players,
+    onLeave,
+    leaving,
+    leaveError,
+}: StartingMatchProps) {
     const [now, setNow] = useState(() => Date.now());
     const [host, guest] = players;
     const seconds = Math.max(0, Math.ceil((startsAt - now) / 1000));
@@ -58,6 +67,23 @@ export function StartingMatch({ startsAt, players }: StartingMatchProps) {
                         "Starting match…"
                     )}
                 </p>
+
+                <div className="waiting-match-actions">
+                    <button
+                        type="button"
+                        className="waiting-match-cancel"
+                        onClick={onLeave}
+                        disabled={leaving}
+                    >
+                        {leaving ? "Leaving…" : "Leave match"}
+                    </button>
+                </div>
+
+                {leaveError && (
+                    <p className="waiting-match-status waiting-match-error" role="alert">
+                        {leaveError}
+                    </p>
+                )}
             </div>
         </section>
     );

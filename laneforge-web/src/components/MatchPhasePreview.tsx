@@ -5,7 +5,7 @@ import { StartingMatch } from "./match/StartingMatch";
 import { WaitingMatch } from "./match/WaitingMatch";
 
 export function MatchPhaseView({ roomId }: { roomId: string }) {
-    const { room, error } = useRoom(roomId);
+    const { room, seat, error, leaveRoom, leaving, leaveError } = useRoom(roomId);
 
     if (room === null) {
         return error
@@ -13,17 +13,43 @@ export function MatchPhaseView({ roomId }: { roomId: string }) {
             : <p role="status">Connecting…</p>;
     }
 
+    async function handleLeave() {
+        if (await leaveRoom()) {
+            window.location.replace("/");
+        }
+    }
+
     const { match, players } = room;
 
     switch (match.phase) {
         case "waiting":
-            return <WaitingMatch players={players} />;
+            return (
+                <WaitingMatch
+                    players={players}
+                    onCancel={seat === 1 ? handleLeave : undefined}
+                    leaving={leaving}
+                    leaveError={leaveError}
+                />
+            );
         case "starting":
-            return <StartingMatch startsAt={match.startsAt} players={players}/>;
+            return (
+                <StartingMatch
+                    startsAt={match.startsAt}
+                    players={players}
+                    onLeave={handleLeave}
+                    leaving={leaving}
+                    leaveError={leaveError}
+                />
+            );
         case "active":
-            return <ActiveMatch />;
+            return (
+                <ActiveMatch
+                    onLeave={handleLeave}
+                    leaving={leaving}
+                    leaveError={leaveError}
+                />
+            );
         case "closed":
             return <ClosedMatch />;
     }
 }
-

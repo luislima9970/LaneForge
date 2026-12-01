@@ -5,7 +5,19 @@ import "./WaitingMatch.css";
 
 const DEFAULT_HINT = "Share the invite link to bring an opponent in.";
 
-export function WaitingMatch({ players }: { players: RoomPlayers }) {
+type WaitingMatchProps = {
+    players: RoomPlayers;
+    onCancel?: (() => Promise<void>) | undefined;
+    leaving: boolean;
+    leaveError: string;
+};
+
+export function WaitingMatch({
+    players,
+    onCancel,
+    leaving,
+    leaveError,
+}: WaitingMatchProps) {
     const [feedback, setFeedback] = useState("");
     const [host, guest] = players;
 
@@ -26,15 +38,18 @@ export function WaitingMatch({ players }: { players: RoomPlayers }) {
 
             <div className="waiting-match-players">
                 <div className="waiting-match-slot waiting-match-host slide-in-left" data-side="left">
-                    <PlayerBadge username={host?.username} avatarUrl={host?.avatarUrl} />
+                    <PlayerBadge
+                        username={host?.username ?? null}
+                        avatarUrl={host?.avatarUrl ?? null}
+                    />
                 </div>
 
                 <span className="waiting-match-vs fade-in" aria-hidden="true">VS</span>
 
                 <div className="waiting-match-slot waiting-match-guest slide-in-right" data-side="right">
                     <PlayerBadge
-                        username={guest?.username}
-                        avatarUrl={guest?.avatarUrl}
+                        username={guest?.username ?? null}
+                        avatarUrl={guest?.avatarUrl ?? null}
                         side="right"
                         empty={guest === null}
                     />
@@ -42,12 +57,37 @@ export function WaitingMatch({ players }: { players: RoomPlayers }) {
             </div>
 
             <div className="waiting-match-footer fade-in">
-                <button type="button" className="waiting-match-copy" onClick={copyInviteLink}>
-                    Copy invite link
-                </button>
+                <div className="waiting-match-actions">
+                    <button
+                        type="button"
+                        className="waiting-match-copy"
+                        onClick={copyInviteLink}
+                        disabled={leaving}
+                    >
+                        Copy invite link
+                    </button>
+
+                    {onCancel && (
+                        <button
+                            type="button"
+                            className="waiting-match-cancel"
+                            onClick={onCancel}
+                            disabled={leaving}
+                        >
+                            {leaving ? "Cancelling…" : "Cancel room"}
+                        </button>
+                    )}
+                </div>
+
                 <p className="waiting-match-status" role="status">
                     {feedback || DEFAULT_HINT}
                 </p>
+
+                {leaveError && (
+                    <p className="waiting-match-status waiting-match-error" role="alert">
+                        {leaveError}
+                    </p>
+                )}
             </div>
         </section>
     );
