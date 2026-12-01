@@ -43,11 +43,7 @@ export function MatchPhaseView({ roomId }: { roomId: string }) {
             );
         case "active":
             return (
-                <ActiveMatch
-                    onLeave={handleLeave}
-                    leaving={leaving}
-                    leaveError={leaveError}
-                />
+                <ActiveMatch/>
             );
         case "closed":
             return <ClosedMatch />;
