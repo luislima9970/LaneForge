@@ -1,0 +1,106 @@
+.waiting-match {
+  --gold: #e6b85c;
+  --dim: #a9a6c4;
+  --deep: #0a0a1a;
+
+  position: relative;
+  z-index: 1;
+  width: min(1100px, 100% - 2rem);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding-block: 2rem;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  gap: clamp(1.25rem, 4vh, 2.5rem);
+  color: #f3ead2;
+  font-family: ui-monospace, "Courier New", monospace;
+}
+
+.waiting-match-title {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(1rem, 2.2vw, 1.5rem);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.waiting-match-players {
+  display: grid;
+  gap: clamp(0.75rem, 3vh, 1.75rem);
+}
+
+.waiting-match-slot {
+  display: flex;
+}
+
+.waiting-match-slot[data-side="left"] {
+  justify-content: flex-start;
+}
+
+.waiting-match-slot[data-side="right"] {
+  justify-content: flex-end;
+}
+
+.waiting-match .player-badge[data-size="lg"] {
+  --h: clamp(5rem, min(16vh, 13vw), 10rem);
+  width: min(100%, calc(var(--h) * 6.5));
+}
+
+.waiting-match-vs {
+  justify-self: center;
+  color: var(--dim);
+  font-size: clamp(1.1rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+}
+
+.waiting-match-footer {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+}
+
+.waiting-match-copy {
+  padding: 0.8rem 2rem;
+  border: 3px solid var(--gold);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gold);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.waiting-match-copy:hover {
+  background: var(--gold);
+  color: var(--deep);
+}
+
+.waiting-match-status {
+  min-height: 1.4rem;
+  margin: 0;
+  color: var(--dim);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.waiting-match :focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .waiting-match-slot[data-side="left"],
+  .waiting-match-slot[data-side="right"] {
+    justify-content: center;
+  }
+}
+

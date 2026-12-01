@@ -1,71 +1,133 @@
 import { useEffect, useState } from "react";
 
-export type RoomPlayer = {
-    username: string;
-    connected: boolean;
+type Seat = 1 | 2;
+
+export type MatchState =
+    | { phase: "waiting" }
+    | { phase: "starting"; startsAt: number }
+    | { phase: "active"; startedAt: number }
+    | { phase: "closed" };
+
+export type PublicPlayer = {
+    id: string;
+    username: string | null;
+    avatarUrl: string | null;
 };
 
-type Seat = 1 | 2;
+export type RoomPlayers = [PublicPlayer | null, PublicPlayer | null];
 
 type RoomState = {
     onlineSeats: Seat[];
+    match: MatchState;
+    players: RoomPlayers;
 };
+
+function isSeat(value: unknown): value is Seat {
+    return value === 1 || value === 2;
+}
+
+function isPublicPlayer(value: unknown): value is PublicPlayer | null {
+    if (value === null) return true;
+    if (typeof value !== "object") return false;
+
+    return (
+        "id" in value && typeof value.id === "string" &&
+        "username" in value &&
+        (value.username === null || typeof value.username === "string") &&
+        "avatarUrl" in value &&
+        (value.avatarUrl === null || typeof value.avatarUrl === "string")
+    );
+}
+
+function isMatchState(value: unknown): value is MatchState {
+    if (typeof value !== "object" || value === null || !("phase" in value)) {
+        return false;
+    }
+
+    switch (value.phase) {
+        case "waiting":
+        case "closed":
+            return true;
+        case "starting":
+            return "startsAt" in value &&
+                typeof value.startsAt === "number" &&
+                Number.isFinite(value.startsAt);
+        case "active":
+            return "startedAt" in value &&
+                typeof value.startedAt === "number" &&
+                Number.isFinite(value.startedAt);
+        default:
+            return false;
+    }
+}
 
 export function useRoom(roomId: string) {
     const [room, setRoom] = useState<RoomState | null>(null);
-    const [mySeat, setMySeat] = useState<Seat | null>(null);
+    const [seat, setSeat] = useState<Seat | null>(null);
     const [error, setError] = useState("");
     const [leaving, setLeaving] = useState(false);
     const [leaveError, setLeaveError] = useState("");
-    const [inviteFeedback, setInviteFeedback] = useState("");
-
-    const roomApiPath = `/api/rooms/${encodeURIComponent(roomId)}`;
-    const inviteUrl = new URL(
-        `/rooms/${encodeURIComponent(roomId)}`,
-        window.location.origin,
-    ).href;
 
     useEffect(() => {
         setRoom(null);
-        setMySeat(null);
+        setSeat(null);
         setError("");
+        setLeaveError("");
 
-        const url = new URL(`${roomApiPath}/socket`, window.location.origin);
+        const url = new URL(
+            `/api/rooms/${encodeURIComponent(roomId)}/socket`,
+            window.location.origin,
+        );
         url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
         const socket = new WebSocket(url);
+        let roomClosed = false;
 
         function handleMessage(event: MessageEvent) {
+            if (roomClosed) return;
+
             try {
                 const message = JSON.parse(event.data);
 
                 switch (message?.type) {
                     case "joined":
-                        if (message.seat === 1 || message.seat === 2) {
-                            setMySeat(message.seat);
-                        }
+                        if (isSeat(message.seat)) setSeat(message.seat);
                         break;
 
                     case "room_status": {
-                        const onlineSeats: unknown = message.onlineSeats;
+                        const { onlineSeats, match, players } = message;
 
                         if (
                             !Array.isArray(onlineSeats) ||
-                            !onlineSeats.every(
-                                (seat): seat is Seat => seat === 1 || seat === 2,
-                            )
+                            !onlineSeats.every(isSeat) ||
+                            !isMatchState(match) ||
+                            !Array.isArray(players) ||
+                            players.length !== 2 ||
+                            !isPublicPlayer(players[0]) ||
+                            !isPublicPlayer(players[1])
                         ) {
                             setError("Could not read the room update.");
                             return;
                         }
 
-                        setRoom({ onlineSeats });
+                        roomClosed = match.phase === "closed";
+                        setRoom({
+                            onlineSeats,
+                            match,
+                            players: [players[0], players[1]],
+                        });
                         setError("");
                         break;
                     }
 
                     case "room_closed":
-                        window.location.replace("/");
+                        roomClosed = true;
+                        setRoom({
+                            onlineSeats: [],
+                            match: { phase: "closed" },
+                            players: [null, null],
+                        });
+                        setError("");
                         break;
                 }
             } catch {
@@ -74,8 +136,9 @@ export function useRoom(roomId: string) {
         }
 
         function handleClose() {
-            setRoom(null);
-            setError("The room connection was closed.");
+            if (!roomClosed) {
+                setError("The room connection was closed.");
+            }
         }
 
         socket.addEventListener("message", handleMessage);
@@ -86,56 +149,34 @@ export function useRoom(roomId: string) {
             socket.removeEventListener("close", handleClose);
             socket.close();
         };
-    }, [roomApiPath]);
+    }, [roomId]);
 
-    async function copyInviteLink() {
-        try {
-            await navigator.clipboard.writeText(inviteUrl);
-            setInviteFeedback("Invite link copied.");
-        } catch {
-            setInviteFeedback("Could not copy the link. Copy it from the address bar.");
-        }
-    }
-
-    async function leaveRoom() {
-        if (leaving) return;
+    async function leaveRoom(): Promise<boolean> {
+        if (leaving || !room || room.match.phase === "closed") return false;
 
         setLeaving(true);
         setLeaveError("");
 
         try {
-            const response = await fetch(`${roomApiPath}/leave`, {
-                method: "POST",
-            });
+            const response = await fetch(
+                `/api/rooms/${encodeURIComponent(roomId)}/leave`,
+                { method: "POST" },
+            );
 
-            if (response.status === 401) {
-                window.location.replace("/login");
-                return;
+            if (!response.ok) {
+                setLeaveError("Could not leave the room. Please try again.");
+                return false;
             }
 
-            if (response.status === 204 || response.status === 404) {
-                window.location.replace("/");
-                return;
-            }
-
-            setLeaveError("Could not leave the room. Please try again.");
+            return true;
         } catch {
-            setLeaveError("Could not reach Laneforge. Please try again.");
+            setLeaveError("Could not connect to Laneforge. Please try again.");
+            return false;
         } finally {
             setLeaving(false);
         }
     }
 
-    return {
-        room,
-        mySeat,
-        error,
-        inviteUrl,
-        copyInviteLink,
-        inviteFeedback,
-        leaveRoom,
-        leaving,
-        leaveError,
-    };
+    return { room, seat, error, leaving, leaveError, leaveRoom };
 }
 

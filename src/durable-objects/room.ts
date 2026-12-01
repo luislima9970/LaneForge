@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import { findPublicPlayerById } from "../db/user";
+import type { PublicPlayer } from "../db/user";
 import { advanceMatch } from "../match/lifecycle";
 import type { MatchState } from "../match/state";
 
@@ -112,31 +114,60 @@ export class MyDurableObject extends DurableObject<Env> {
         });
     }
 
+    private async loadPublicPlayer(userId: string | null): Promise<PublicPlayer | null> {
+        if (userId === null) return null;
+
+        try {
+            return await findPublicPlayerById(this.env.laneforge_db, userId);
+        } catch (error) {
+            console.error("Could not load a room player's profile", error);
+            return { id: userId, username: null, avatarUrl: null };
+        }
+    }
+
     private async broadcastRoomStatus(disconnectedSocket?: WebSocket): Promise<void> {
-        const room = await this.ctx.storage.get<RoomState>("room");
-        if (!room) return;
+        let room = await this.ctx.storage.get<RoomState>("room");
 
-        const openSockets = this.ctx.getWebSockets().filter(
-            (socket) =>
-                socket !== disconnectedSocket &&
-                socket.readyState === WebSocket.OPEN,
-        );
+        while (room) {
+            const { player1UserId, player2UserId } = room;
+            const players = await Promise.all([
+                this.loadPublicPlayer(player1UserId),
+                this.loadPublicPlayer(player2UserId),
+            ]);
 
-        const seats: Seat[] = [1, 2];
-        const onlineSeats = seats.filter((seat) =>
-            openSockets.some((socket) =>
-                this.ctx.getTags(socket).includes(`seat:${seat}`),
-            ),
-        );
+            // A seat or match phase can change while D1 is loading the profiles.
+            room = await this.ctx.storage.get<RoomState>("room");
+            if (!room) return;
 
-        const message = JSON.stringify({
-            type: "room_status",
-            onlineSeats,
-            match: room.match ?? { phase: "waiting" },
-        });
+            if (room.player1UserId !== player1UserId || room.player2UserId !== player2UserId) {
+                continue;
+            }
 
-        for (const socket of openSockets) {
-            socket.send(message);
+            const openSockets = this.ctx.getWebSockets().filter(
+                (socket) =>
+                    socket !== disconnectedSocket &&
+                    socket.readyState === WebSocket.OPEN,
+            );
+
+            const seats: Seat[] = [1, 2];
+            const onlineSeats = seats.filter((seat) =>
+                openSockets.some((socket) =>
+                    this.ctx.getTags(socket).includes(`seat:${seat}`),
+                ),
+            );
+
+            const message = JSON.stringify({
+                type: "room_status",
+                onlineSeats,
+                match: room.match ?? { phase: "waiting" },
+                players,
+            });
+
+            for (const socket of openSockets) {
+                socket.send(message);
+            }
+
+            return;
         }
     }
 

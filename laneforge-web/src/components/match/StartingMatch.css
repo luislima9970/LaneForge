@@ -1,0 +1,40 @@
+.starting-match-countdown {
+    min-height: 5rem;
+    margin: 0;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.35rem;
+    color: var(--dim);
+    font-size: 0.9rem;
+    letter-spacing: 0.12em;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.starting-match-number {
+    color: var(--gold);
+    font-size: clamp(2.5rem, 7vw, 4rem);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    animation: starting-match-number-in 180ms ease-out both;
+}
+
+@keyframes starting-match-number-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.25rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .starting-match-number {
+        animation: none;
+    }
+}
+

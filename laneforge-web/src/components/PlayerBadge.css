@@ -1,0 +1,151 @@
+.player-badge {
+  --h: 7.5rem;
+  --slant: calc(var(--h) * 0.38);
+  --edge: 4px;
+  --edge-color: #e6b85c;
+  --fill: #0d0f2b;
+  --stripe: #e6b85c;
+  --stripe-thin: #c99a45;
+  --name-color: #e6b85c;
+  --avatar-bg: #4a1f3a;
+  --avatar-ring: #e6b85c;
+  --shape: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+
+  flex: none;
+  width: calc(var(--h) * 6.5);
+  height: var(--h);
+  padding: var(--edge);
+  box-sizing: border-box;
+  background: var(--edge-color);
+  clip-path: var(--shape);
+  font-family: ui-monospace, "Courier New", monospace;
+}
+
+.player-badge[data-side="right"] {
+  --shape: polygon(0 0, calc(100% - var(--slant)) 0, 100% 100%, var(--slant) 100%);
+}
+
+.player-badge-body {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-inline: calc(var(--slant) * 0.55 + 0.5rem) calc(var(--slant) + 2.4rem);
+  background: var(--fill);
+  clip-path: var(--shape);
+}
+
+.player-badge[data-side="right"] .player-badge-body {
+  flex-direction: row-reverse;
+  text-align: right;
+  padding-inline: calc(var(--slant) + 2.4rem) calc(var(--slant) * 0.55 + 0.5rem);
+}
+
+.player-badge-stripe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 1.1rem;
+  width: calc(var(--slant) + 0.7rem);
+  background: var(--stripe);
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+
+.player-badge-stripe--thin {
+  right: 2.1rem;
+  width: calc(var(--slant) + 0.3rem);
+  background: var(--stripe-thin);
+}
+
+.player-badge[data-side="right"] .player-badge-stripe {
+  right: auto;
+  left: 1.1rem;
+  transform: scaleX(-1);
+}
+
+.player-badge[data-side="right"] .player-badge-stripe--thin {
+  left: 2.1rem;
+}
+
+.player-badge-avatar {
+  flex: none;
+  width: calc(var(--h) * 0.72);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--avatar-ring);
+  border-radius: 50%;
+  background: var(--avatar-bg);
+  color: var(--name-color);
+  font-size: calc(var(--h) * 0.24);
+  font-weight: 800;
+  overflow: hidden;
+}
+
+.player-badge-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.player-badge-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: max(0.8rem, calc(var(--h) * 0.27));
+  font-weight: 800;
+  color: var(--name-color);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-badge[data-empty="true"] {
+  --edge-color: #2a2d5a;
+  --fill: rgba(13, 15, 43, 0.6);
+  --stripe: #2a2d5a;
+  --stripe-thin: #1c1f45;
+  --name-color: #a9a6c4;
+  --avatar-bg: transparent;
+  --avatar-ring: #2a2d5a;
+}
+
+.player-badge[data-empty="true"] .player-badge-avatar {
+  border-style: dashed;
+}
+
+.player-badge[data-empty="true"] .player-badge-name {
+  font-weight: 400;
+  text-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .player-badge {
+    --h: 6rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .player-badge {
+    --h: 4.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .player-badge {
+    --h: 3.3rem;
+    --edge: 3px;
+  }
+}
+
+.starting-match-players {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  margin-block: 1.5rem;
+}
+

@@ -1,6 +1,12 @@
 import { User } from "../../models/user";
 import type { Avatar } from "../../models/avatar";
 
+export type PublicPlayer = {
+    id: string;
+    username: string | null;
+    avatarUrl: string | null;
+};
+
 type UserRow = {
     id: string;
     created_at: number;
@@ -115,4 +121,22 @@ export async function equipAvatar(
         .run();
 
     return result.meta.changes === 1;
+}
+
+
+export async function findPublicPlayerById(
+    db: D1Database,
+    userId: string,
+): Promise<PublicPlayer | null> {
+    return db
+        .prepare(`
+            SELECT users.id,
+                   users.username,
+                   avatars.image_url AS avatarUrl
+            FROM users
+            LEFT JOIN avatars ON avatars.id = users.avatar_key
+            WHERE users.id = ?
+        `)
+        .bind(userId)
+        .first<PublicPlayer>();
 }
