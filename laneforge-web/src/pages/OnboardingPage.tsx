@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import "./LoginPage.css";
 import "./OnboardingPage.css";
+import logo from "../../../docs/logo.png";
+import { BackgroundEffect } from "../effects/BackgroundEffect";
 
 export function OnboardingPage() {
     const [error, setError] = useState("");
@@ -48,8 +51,9 @@ export function OnboardingPage() {
 
     return (
         <main className="login-page">
+                <BackgroundEffect effectId="forge-sky"/>
             <section className="login-panel" aria-labelledby="onboarding-title">
-                <p className="login-brand">Laneforge</p>
+                <img className="login-logo" src={logo} alt="Laneforge" />
 
                 <h1 id="onboarding-title" className="login-title">
                     Choose your username

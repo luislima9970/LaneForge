@@ -4,44 +4,42 @@
     min-height: 100dvh;
     place-items: center;
     padding: 24px;
-    background:
-        radial-gradient(ellipse at top, #263d32 0%, transparent 58%),
-        #101815;
-    color: #f4efe4;
+    background: transparent;
+    color: #fff;
     font-family: system-ui, sans-serif;
 }
 
 .login-panel {
     box-sizing: border-box;
-    width: min(100%, 440px);
-    padding: clamp(24px, 6vw, 44px);
-    border: 1px solid #495549;
-    border-radius: 20px;
-    background: #1b2821;
-    box-shadow: 0 24px 60px rgb(0 0 0 / 28%);
+    width: min(100%, 400px);
+    padding: clamp(24px, 6vw, 36px);
+    border: 1px solid #2a2d5a;
+    border-radius: 12px;
+    background: rgb(13 15 43 / 0.92);
+    text-align: center;
 }
 
-.login-brand {
-    margin: 0 0 28px;
-    color: #eacb8f;
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+.login-logo {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 80px;
+    margin: 0 auto 24px;
+    object-fit: contain;
 }
 
 .login-title {
     margin: 0;
-    font-size: clamp(2rem, 7vw, 2.75rem);
-    font-weight: 650;
-    line-height: 1.1;
-    letter-spacing: -0.04em;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
 }
 
 .login-description {
-    margin: 14px 0 28px;
-    color: #c1cac1;
-    line-height: 1.55;
+    margin: 12px 0 28px;
+    color: #c9c8dc;
+    line-height: 1.5;
 }
 
 .login-google-link {
@@ -50,20 +48,19 @@
     align-items: center;
     justify-content: center;
     padding: 0 16px;
-    border-radius: 10px;
-    background: #eacb8f;
-    color: #1c241e;
+    border-radius: 8px;
+    background: #e6b85c;
+    color: #0a0a1a;
     font-weight: 700;
-    text-align: center;
     text-decoration: none;
 }
 
 .login-google-link:hover {
-    background: #f4dcae;
+    background: #f0c97a;
 }
 
 .login-google-link:focus-visible {
-    outline: 2px solid #f4efe4;
-    outline-offset: 4px;
+    outline: 2px solid #fff;
+    outline-offset: 3px;
 }
 

@@ -1,10 +1,13 @@
 import "./LoginPage.css";
+import logo from "../../../docs/logo.png";
+import { BackgroundEffect } from "../effects/BackgroundEffect";
 
 export function LoginPage() {
     return (
         <main className="login-page">
+            <BackgroundEffect effectId="forge-sky"/>
             <section className="login-panel" aria-labelledby="login-title">
-                <p className="login-brand">Laneforge</p>
+                <img className="login-logo" src={logo} alt="Laneforge" />
 
                 <h1 id="login-title" className="login-title">
                     Sign in to play

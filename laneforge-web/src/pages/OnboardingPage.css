@@ -1,6 +1,7 @@
 .register-form {
     display: grid;
     gap: 12px;
+    text-align: left;
 }
 
 .register-form label {
@@ -11,19 +12,25 @@
     box-sizing: border-box;
     width: 100%;
     padding: 12px;
-    border: 1px solid #69766a;
+    border: 1px solid #2a2d5a;
     border-radius: 8px;
-    background: #101815;
-    color: inherit;
+    background: #0a0a1a;
+    color: #fff;
     font: inherit;
 }
 
 .register-form input:focus-visible {
-    outline: 2px solid #eacb8f;
+    outline: 2px solid #e6b85c;
     outline-offset: 2px;
 }
 
+.register-form input[aria-invalid="true"] {
+    border-color: #ff7a7a;
+}
+
 .register-form button {
+    width: 100%;
+    margin-top: 4px;
     border: 0;
     font: inherit;
     font-weight: 700;
@@ -37,7 +44,7 @@
 
 .register-error {
     margin: 0;
-    color: #ffb4a6;
+    color: #ff9a9a;
     font-size: 0.875rem;
 }
 
