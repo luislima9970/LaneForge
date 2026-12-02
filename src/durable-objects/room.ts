@@ -2,12 +2,10 @@ import { DurableObject } from "cloudflare:workers";
 import { claimRoomMembership, findActiveRoomMembership, releaseAllRoomMemberships, releaseRoomMembership } from "../db/room";
 import { findPublicPlayerById } from "../db/user";
 import type { PublicPlayer } from "../db/user";
-import { advanceMatch } from "../match/lifecycle";
-import type { MatchState } from "../match/state";
+import { advanceMatch, hasReconnectExpired, updateMatchPresence } from "../match/lifecycle";
+import type { MatchState, ReconnectReturns, Seat } from "../match/state";
 
 const ROOM_LIFETIME_MS = 60 * 60 * 1_000;
-
-type Seat = 1 | 2;
 
 type RoomState = {
     roomId?: string;
@@ -16,10 +14,11 @@ type RoomState = {
     player1UserId: string;
     player2UserId: string | null;
     match?: MatchState;
+    reconnectReturns?: ReconnectReturns;
 };
 
 type InitializeResult = { roomId: string; created: boolean } | null;
-type SeatResult = Seat | "not-found" | "full" | "expired" | "already-in-room";
+type JoinResult = Seat | "full" | "already-in-room" | "closed";
 type LeaveResult = "left" | "closed" | "not-found";
 
 function getRoomExpiry(room: RoomState): number {
@@ -27,13 +26,34 @@ function getRoomExpiry(room: RoomState): number {
 }
 
 function getNextAlarm(room: RoomState): number {
-    const expiresAt = getRoomExpiry(room);
+    let next = getRoomExpiry(room);
 
     if (room.match?.phase === "starting") {
-        return Math.min(expiresAt, room.match.startsAt);
+        next = Math.min(next, room.match.startsAt);
     }
 
-    return expiresAt;
+    if (room.match?.phase === "reconnecting") {
+        for (const deadline of room.match.deadlines) {
+            if (deadline !== null) next = Math.min(next, deadline);
+        }
+    }
+
+    return next;
+}
+
+function getExpiryReason(room: RoomState, now: number): string | null {
+    if (now >= getRoomExpiry(room)) return "Room expired";
+    if (room.match && hasReconnectExpired(room.match, now)) {
+        return "Reconnect window expired";
+    }
+
+    return null;
+}
+
+function getSeat(room: RoomState, userId: string): Seat | null {
+    if (room.player1UserId === userId) return 1;
+    if (room.player2UserId === userId) return 2;
+    return null;
 }
 
 export class MyDurableObject extends DurableObject<Env> {
@@ -65,18 +85,13 @@ export class MyDurableObject extends DurableObject<Env> {
                 player1UserId: hostUserId,
                 player2UserId: null,
                 match: { phase: "waiting" },
+                reconnectReturns: [0, 0],
             };
 
             try {
                 await this.saveRoom(room);
             } catch (error) {
-                await releaseRoomMembership(
-                    this.env.laneforge_db,
-                    hostUserId,
-                    roomId,
-                ).catch((cleanupError) => {
-                    console.error("Could not release the host's reservation", cleanupError);
-                });
+                await this.releaseMembership(hostUserId, roomId);
                 throw error;
             }
 
@@ -101,31 +116,29 @@ export class MyDurableObject extends DurableObject<Env> {
         }
 
         const response = await this.ctx.blockConcurrencyWhile(async () => {
-            const seat = await this.claimSeat(roomId, userId);
+            const room = await this.ctx.storage.get<RoomState>("room");
 
-            if (seat === "expired") {
-                const room = await this.ctx.storage.get<RoomState>("room");
-                if (room) await this.closeRoom(room, "Room expired");
-
+            if (!room) {
                 return new Response("Room not found", { status: 404 });
             }
 
-            if (seat === "not-found") {
+            const result = await this.joinRoom(room, roomId, userId);
+
+            if (result === "closed") {
                 return new Response("Room not found", { status: 404 });
             }
 
-            if (seat === "full") {
+            if (result === "full") {
                 return new Response("Room full", { status: 409 });
             }
 
-            if (seat === "already-in-room") {
+            if (result === "already-in-room") {
                 return new Response("You are already in another room", { status: 409 });
             }
 
             const { 0: client, 1: server } = new WebSocketPair();
-
-            this.ctx.acceptWebSocket(server, [`seat:${seat}`]);
-            server.send(JSON.stringify({ type: "joined", seat }));
+            this.ctx.acceptWebSocket(server, [`seat:${result}`]);
+            server.send(JSON.stringify({ type: "joined", seat: result }));
 
             return new Response(null, { status: 101, webSocket: client });
         });
@@ -144,27 +157,32 @@ export class MyDurableObject extends DurableObject<Env> {
             socket.close();
         }
 
-        await this.broadcastRoomStatus(socket);
+        const open = await this.ctx.blockConcurrencyWhile(async () => {
+            const room = await this.ctx.storage.get<RoomState>("room");
+            if (!room) return false;
+
+            return this.applyMatchPresence(
+                room,
+                this.getOnlineSeats(new Set([socket])),
+                Date.now(),
+            );
+        });
+
+        if (open) await this.broadcastRoomStatus(socket);
     }
 
     async alarm(): Promise<void> {
-        const started = await this.ctx.blockConcurrencyWhile(async () => {
+        const open = await this.ctx.blockConcurrencyWhile(async () => {
             const room = await this.ctx.storage.get<RoomState>("room");
             if (!room) return false;
 
             const now = Date.now();
 
-            if (now >= getRoomExpiry(room)) {
-                await this.closeRoom(room, "Room expired");
+            if (!await this.applyMatchPresence(room, this.getOnlineSeats(), now)) {
                 return false;
             }
 
-            if (room.match?.phase !== "starting" || now < room.match.startsAt) {
-                await this.ctx.storage.setAlarm(getNextAlarm(room));
-                return false;
-            }
-
-            room.match = advanceMatch(room.match, {
+            room.match = advanceMatch(room.match ?? { phase: "waiting" }, {
                 type: "countdown_elapsed",
                 now,
             });
@@ -173,27 +191,31 @@ export class MyDurableObject extends DurableObject<Env> {
             return true;
         });
 
-        if (started) await this.broadcastRoomStatus();
+        if (open) await this.broadcastRoomStatus();
     }
 
-    private async claimSeat(roomId: string, userId: string): Promise<SeatResult> {
-        const room = await this.ctx.storage.get<RoomState>("room");
-        if (!room) return "not-found";
-
+    private async joinRoom(
+        room: RoomState,
+        roomId: string,
+        userId: string,
+    ): Promise<JoinResult> {
         const now = Date.now();
-        const expiresAt = getRoomExpiry(room);
-        if (now >= expiresAt) return "expired";
+        const expiryReason = getExpiryReason(room, now);
 
-        const isHost = room.player1UserId === userId;
-        const isGuest = room.player2UserId === userId;
+        if (expiryReason) {
+            await this.closeRoom(room, expiryReason);
+            return "closed";
+        }
 
-        if (!isHost && !isGuest && room.player2UserId !== null) {
+        const existingSeat = getSeat(room, userId);
+
+        if (existingSeat === null && room.player2UserId !== null) {
             return "full";
         }
 
         const claimed = await claimRoomMembership(
             this.env.laneforge_db,
-            { userId, roomId, expiresAt },
+            { userId, roomId, expiresAt: getRoomExpiry(room) },
             now,
         );
 
@@ -204,16 +226,14 @@ export class MyDurableObject extends DurableObject<Env> {
                 Date.now(),
             );
 
-            if (Date.now() >= expiresAt) return "expired";
             if (existing?.roomId !== roomId) return "already-in-room";
         }
 
         const joinedAt = Date.now();
-        if (joinedAt >= expiresAt) return "expired";
-
+        const seat = existingSeat ?? 2;
         room.roomId = roomId;
 
-        if (!isHost && !isGuest) {
+        if (existingSeat === null) {
             room.player2UserId = userId;
             room.match = advanceMatch(room.match ?? { phase: "waiting" }, {
                 type: "guest_joined",
@@ -221,23 +241,62 @@ export class MyDurableObject extends DurableObject<Env> {
             });
         }
 
-        try {
-            await this.saveRoom(room);
-        } catch (error) {
-            if (claimed) {
-                await releaseRoomMembership(
-                    this.env.laneforge_db,
-                    userId,
-                    roomId,
-                ).catch((cleanupError) => {
-                    console.error("Could not release the seat reservation", cleanupError);
-                });
-            }
+        const onlineSeats = this.getOnlineSeats();
+        onlineSeats.add(seat);
 
+        try {
+            const open = await this.applyMatchPresence(room, onlineSeats, joinedAt);
+            return open ? seat : "closed";
+        } catch (error) {
+            if (claimed) await this.releaseMembership(userId, roomId);
             throw error;
         }
+    }
 
-        return isHost ? 1 : 2;
+    private async applyMatchPresence(
+        room: RoomState,
+        onlineSeats: ReadonlySet<Seat>,
+        now: number,
+    ): Promise<boolean> {
+        const expiryReason = getExpiryReason(room, now);
+
+        if (expiryReason) {
+            await this.closeRoom(room, expiryReason);
+            return false;
+        }
+
+        const result = updateMatchPresence(
+            room.match ?? { phase: "waiting" },
+            room.reconnectReturns ?? [0, 0],
+            onlineSeats,
+            now,
+        );
+
+        if (result.match.phase === "closed") {
+            await this.closeRoom(room, "Reconnect limit reached");
+            return false;
+        }
+
+        room.match = result.match;
+        room.reconnectReturns = result.returns;
+        await this.saveRoom(room);
+        return true;
+    }
+
+    private getOnlineSeats(excluded: ReadonlySet<WebSocket> = new Set()): Set<Seat> {
+        const onlineSeats = new Set<Seat>();
+
+        for (const socket of this.ctx.getWebSockets()) {
+            if (excluded.has(socket) || socket.readyState !== WebSocket.OPEN) {
+                continue;
+            }
+
+            const tags = this.ctx.getTags(socket);
+            if (tags.includes("seat:1")) onlineSeats.add(1);
+            if (tags.includes("seat:2")) onlineSeats.add(2);
+        }
+
+        return onlineSeats;
     }
 
     private async saveRoom(room: RoomState): Promise<void> {
@@ -247,17 +306,22 @@ export class MyDurableObject extends DurableObject<Env> {
         });
     }
 
+    private async releaseMembership(userId: string, roomId: string): Promise<void> {
+        await releaseRoomMembership(this.env.laneforge_db, userId, roomId)
+            .catch((error) => {
+                console.error("Could not release the room membership", error);
+            });
+    }
+
     private async closeRoom(room: RoomState, reason: string): Promise<void> {
         await this.ctx.storage.deleteAll();
         await this.ctx.storage.deleteAlarm();
 
         if (room.roomId) {
-            await releaseAllRoomMemberships(
-                this.env.laneforge_db,
-                room.roomId,
-            ).catch((error) => {
-                console.error("Could not release the room memberships", error);
-            });
+            await releaseAllRoomMemberships(this.env.laneforge_db, room.roomId)
+                .catch((error) => {
+                    console.error("Could not release the room memberships", error);
+                });
         }
 
         const message = JSON.stringify({ type: "room_closed", reason });
@@ -265,8 +329,12 @@ export class MyDurableObject extends DurableObject<Env> {
         for (const socket of this.ctx.getWebSockets()) {
             if (socket.readyState !== WebSocket.OPEN) continue;
 
-            socket.send(message);
-            socket.close(1000, reason);
+            try {
+                socket.send(message);
+                socket.close(1000, reason);
+            } catch (error) {
+                console.error("Could not notify a socket that the room closed", error);
+            }
         }
     }
 
@@ -291,36 +359,27 @@ export class MyDurableObject extends DurableObject<Env> {
                 this.loadPublicPlayer(player2UserId),
             ]);
 
-            // A seat or match phase can change while D1 loads the profiles.
+            // Read the latest state after loading player profiles from D1.
             room = await this.ctx.storage.get<RoomState>("room");
-            if (!room || Date.now() >= getRoomExpiry(room)) return;
+            if (!room || getExpiryReason(room, Date.now())) return;
 
             if (room.player1UserId !== player1UserId || room.player2UserId !== player2UserId) {
                 continue;
             }
 
-            const openSockets = this.ctx.getWebSockets().filter(
-                (socket) =>
-                    socket !== disconnectedSocket &&
-                    socket.readyState === WebSocket.OPEN,
-            );
-
-            const seats: Seat[] = [1, 2];
-            const onlineSeats = seats.filter((seat) =>
-                openSockets.some((socket) =>
-                    this.ctx.getTags(socket).includes(`seat:${seat}`),
-                ),
-            );
+            const excluded = disconnectedSocket ? new Set([disconnectedSocket]) : new Set<WebSocket>();
 
             const message = JSON.stringify({
                 type: "room_status",
-                onlineSeats,
+                onlineSeats: [...this.getOnlineSeats(excluded)].sort(),
                 match: room.match ?? { phase: "waiting" },
                 players,
             });
 
-            for (const socket of openSockets) {
-                socket.send(message);
+            for (const socket of this.ctx.getWebSockets()) {
+                if (!excluded.has(socket) && socket.readyState === WebSocket.OPEN) {
+                    socket.send(message);
+                }
             }
 
             return;
@@ -332,38 +391,47 @@ export class MyDurableObject extends DurableObject<Env> {
             const room = await this.ctx.storage.get<RoomState>("room");
             if (!room) return "not-found";
 
-            if (room.player1UserId !== userId && room.player2UserId !== userId) {
-                return "not-found";
-            }
+            const seat = getSeat(room, userId);
+            if (seat === null) return "not-found";
 
-            if (Date.now() >= getRoomExpiry(room)) {
-                await this.closeRoom(room, "Room expired");
+            const now = Date.now();
+            const expiryReason = getExpiryReason(room, now);
+
+            if (expiryReason) {
+                await this.closeRoom(room, expiryReason);
                 return "closed";
             }
 
-            if (room.player1UserId === userId) {
+            const phase = room.match?.phase ?? "waiting";
+
+            if (phase === "waiting" && seat === 1) {
                 await this.closeRoom(room, "Room closed");
                 return "closed";
             }
 
-            room.player2UserId = null;
-            room.match = { phase: "waiting" };
-            await this.saveRoom(room);
+            const departingSockets = new Set(this.ctx.getWebSockets(`seat:${seat}`));
 
-            for (const socket of this.ctx.getWebSockets("seat:2")) {
+            if (phase === "waiting") {
+                room.player2UserId = null;
+                await this.saveRoom(room);
+
+                if (room.roomId) {
+                    await this.releaseMembership(userId, room.roomId);
+                }
+            } else {
+                const open = await this.applyMatchPresence(
+                    room,
+                    this.getOnlineSeats(departingSockets),
+                    now,
+                );
+
+                if (!open) return "closed";
+            }
+
+            for (const socket of departingSockets) {
                 if (socket.readyState === WebSocket.OPEN) {
                     socket.close(1000, "Left room");
                 }
-            }
-
-            if (room.roomId) {
-                await releaseRoomMembership(
-                    this.env.laneforge_db,
-                    userId,
-                    room.roomId,
-                ).catch((error) => {
-                    console.error("Could not release the guest membership", error);
-                });
             }
 
             return "left";

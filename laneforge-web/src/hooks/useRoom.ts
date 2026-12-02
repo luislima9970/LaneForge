@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 
 type Seat = 1 | 2;
+type ReconnectDeadlines = [number | null, number | null];
 
 export type MatchState =
     | { phase: "waiting" }
     | { phase: "starting"; startsAt: number }
     | { phase: "active"; startedAt: number }
+    | { phase: "reconnecting"; deadlines: ReconnectDeadlines }
     | { phase: "closed" };
 
 export type PublicPlayer = {
@@ -24,6 +26,10 @@ type RoomState = {
 
 function isSeat(value: unknown): value is Seat {
     return value === 1 || value === 2;
+}
+
+function isTimestamp(value: unknown): value is number {
+    return typeof value === "number" && Number.isFinite(value);
 }
 
 function isPublicPlayer(value: unknown): value is PublicPlayer | null {
@@ -48,14 +54,24 @@ function isMatchState(value: unknown): value is MatchState {
         case "waiting":
         case "closed":
             return true;
+
         case "starting":
-            return "startsAt" in value &&
-                typeof value.startsAt === "number" &&
-                Number.isFinite(value.startsAt);
+            return "startsAt" in value && isTimestamp(value.startsAt);
+
         case "active":
-            return "startedAt" in value &&
-                typeof value.startedAt === "number" &&
-                Number.isFinite(value.startedAt);
+            return "startedAt" in value && isTimestamp(value.startedAt);
+
+        case "reconnecting": {
+            if (!("deadlines" in value) || !Array.isArray(value.deadlines)) {
+                return false;
+            }
+
+            const { deadlines } = value;
+            return deadlines.length === 2 &&
+                (deadlines[0] === null || isTimestamp(deadlines[0])) &&
+                (deadlines[1] === null || isTimestamp(deadlines[1]));
+        }
+
         default:
             return false;
     }
@@ -106,6 +122,7 @@ export function useRoom(roomId: string) {
                         }
 
                         roomClosed = match.phase === "closed";
+
                         setRoom({
                             onlineSeats,
                             match,
