@@ -1,13 +1,14 @@
 import type { MatchState, ReconnectingMatch, ReconnectReturns, Seat } from "./state";
 
 const START_COUNTDOWN_MS = 5_000;
-const RECONNECT_WINDOW_MS = 60_000;
+const RECONNECT_WINDOW_MS = 30_000;
 const MAX_RETURNS = 3;
 const SEATS = [1, 2] as const;
 
 type MatchEvent =
     | { type: "guest_joined"; now: number }
-    | { type: "countdown_elapsed"; now: number };
+    | { type: "countdown_elapsed"; now: number }
+    | { type: "player_left"; seat: Seat };
 
 export function advanceMatch(match: MatchState, event: MatchEvent): MatchState {
     switch (event.type) {
@@ -25,6 +26,18 @@ export function advanceMatch(match: MatchState, event: MatchEvent): MatchState {
             }
 
             return { phase: "active", startedAt: event.now };
+
+        case "player_left": {
+            if (match.phase === "closed") return match;
+
+            const phase = match.phase === "reconnecting"
+                ? match.resume.phase
+                : match.phase;
+
+            return event.seat === 1 || phase === "active"
+                ? { phase: "closed" }
+                : { phase: "waiting" };
+        }
     }
 }
 

@@ -2,9 +2,17 @@ import { useEffect, useState } from "react";
 
 type ReconnectingMatchProps = {
     deadlines: [number | null, number | null];
+    onLeave: () => void | Promise<void>;
+    leaving: boolean;
+    leaveError: string;
 };
 
-export function ReconnectingMatch({ deadlines }: ReconnectingMatchProps) {
+export function ReconnectingMatch({
+    deadlines,
+    onLeave,
+    leaving,
+    leaveError,
+}: ReconnectingMatchProps) {
     const [now, setNow] = useState(() => Date.now());
 
     useEffect(() => {
@@ -24,7 +32,9 @@ export function ReconnectingMatch({ deadlines }: ReconnectingMatchProps) {
             </h1>
 
             <div className="waiting-match-footer">
-                <p className="waiting-match-status" role="status">Match paused</p>
+                <p className="waiting-match-status" role="status">
+                    Match paused
+                </p>
 
                 {seconds !== null && (
                     <p className="waiting-match-status">
@@ -33,6 +43,17 @@ export function ReconnectingMatch({ deadlines }: ReconnectingMatchProps) {
                             : "Reconnect time expired. Waiting for the server…"}
                     </p>
                 )}
+
+                <button
+                    className="waiting-match-copy"
+                    type="button"
+                    disabled={leaving}
+                    onClick={() => void onLeave()}
+                >
+                    {leaving ? "Leaving…" : "Leave room"}
+                </button>
+
+                {leaveError && <p role="alert">{leaveError}</p>}
             </div>
         </section>
     );

@@ -43,6 +43,7 @@ function getNextAlarm(room: RoomState): number {
 
 function getExpiryReason(room: RoomState, now: number): string | null {
     if (now >= getRoomExpiry(room)) return "Room expired";
+
     if (room.match && hasReconnectExpired(room.match, now)) {
         return "Reconnect window expired";
     }
@@ -367,7 +368,9 @@ export class MyDurableObject extends DurableObject<Env> {
                 continue;
             }
 
-            const excluded = disconnectedSocket ? new Set([disconnectedSocket]) : new Set<WebSocket>();
+            const excluded = disconnectedSocket
+                ? new Set([disconnectedSocket])
+                : new Set<WebSocket>();
 
             const message = JSON.stringify({
                 type: "room_status",
@@ -394,44 +397,40 @@ export class MyDurableObject extends DurableObject<Env> {
             const seat = getSeat(room, userId);
             if (seat === null) return "not-found";
 
-            const now = Date.now();
-            const expiryReason = getExpiryReason(room, now);
+            const expiryReason = getExpiryReason(room, Date.now());
 
             if (expiryReason) {
                 await this.closeRoom(room, expiryReason);
                 return "closed";
             }
 
-            const phase = room.match?.phase ?? "waiting";
+            const nextMatch = advanceMatch(room.match ?? { phase: "waiting" }, {
+                type: "player_left",
+                seat,
+            });
 
-            if (phase === "waiting" && seat === 1) {
-                await this.closeRoom(room, "Room closed");
+            if (nextMatch.phase === "closed") {
+                await this.closeRoom(room, "Player left the room");
                 return "closed";
             }
 
-            const departingSockets = new Set(this.ctx.getWebSockets(`seat:${seat}`));
+            room.match = nextMatch;
+            room.player2UserId = null;
+            room.reconnectReturns = [0, 0];
+            await this.saveRoom(room);
 
-            if (phase === "waiting") {
-                room.player2UserId = null;
-                await this.saveRoom(room);
+            for (const socket of this.ctx.getWebSockets("seat:2")) {
+                if (socket.readyState !== WebSocket.OPEN) continue;
 
-                if (room.roomId) {
-                    await this.releaseMembership(userId, room.roomId);
+                try {
+                    socket.close(1000, "Left room");
+                } catch (error) {
+                    console.error("Could not close the departing player's socket", error);
                 }
-            } else {
-                const open = await this.applyMatchPresence(
-                    room,
-                    this.getOnlineSeats(departingSockets),
-                    now,
-                );
-
-                if (!open) return "closed";
             }
 
-            for (const socket of departingSockets) {
-                if (socket.readyState === WebSocket.OPEN) {
-                    socket.close(1000, "Left room");
-                }
+            if (room.roomId) {
+                await this.releaseMembership(userId, room.roomId);
             }
 
             return "left";
@@ -442,4 +441,3 @@ export class MyDurableObject extends DurableObject<Env> {
         return result;
     }
 }
-

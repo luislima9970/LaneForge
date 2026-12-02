@@ -1,7 +1,7 @@
 import { useRoom } from "../hooks/useRoom";
 import { ActiveMatch } from "./match/ActiveMatch";
 import { ClosedMatch } from "./match/ClosedMatch";
-import { ReconnectingMatch } from "./match/ReconnectingMatch.tsx";
+import { ReconnectingMatch } from "./match/ReconnectingMatch";
 import { StartingMatch } from "./match/StartingMatch";
 import { WaitingMatch } from "./match/WaitingMatch";
 
@@ -32,6 +32,7 @@ export function MatchPhaseView({ roomId }: { roomId: string }) {
                     leaveError={leaveError}
                 />
             );
+
         case "starting":
             return (
                 <StartingMatch
@@ -42,10 +43,20 @@ export function MatchPhaseView({ roomId }: { roomId: string }) {
                     leaveError={leaveError}
                 />
             );
+
         case "active":
             return <ActiveMatch />;
+
         case "reconnecting":
-            return <ReconnectingMatch deadlines={match.deadlines} />;
+            return (
+                <ReconnectingMatch
+                    deadlines={match.deadlines}
+                    onLeave={handleLeave}
+                    leaving={leaving}
+                    leaveError={leaveError}
+                />
+            );
+
         case "closed":
             return <ClosedMatch />;
     }
