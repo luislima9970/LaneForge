@@ -4,16 +4,34 @@ import type { PublicPlayer } from "../db/user";
 import { advanceMatch } from "../match/lifecycle";
 import type { MatchState } from "../match/state";
 
+const ROOM_LIFETIME_MS = 60 * 60 * 1_000;
+
 type Seat = 1 | 2;
 
 type RoomState = {
     createdAt: number;
+    expiresAt?: number;
     player1UserId: string;
     player2UserId: string | null;
     match?: MatchState;
 };
 
-type SeatResult = Seat | "not-found" | "full";
+type SeatResult = Seat | "not-found" | "full" | "expired";
+type LeaveResult = "left" | "closed" | "not-found";
+
+function getRoomExpiry(room: RoomState): number {
+    return room.expiresAt ?? room.createdAt + ROOM_LIFETIME_MS;
+}
+
+function getNextAlarm(room: RoomState): number {
+    const expiresAt = getRoomExpiry(room);
+
+    if (room.match?.phase === "starting") {
+        return Math.min(expiresAt, room.match.startsAt);
+    }
+
+    return expiresAt;
+}
 
 export class MyDurableObject extends DurableObject<Env> {
     async initialize(hostUserId: string): Promise<void> {
@@ -21,12 +39,17 @@ export class MyDurableObject extends DurableObject<Env> {
             const existingRoom = await txn.get<RoomState>("room");
             if (existingRoom) return;
 
-            await txn.put<RoomState>("room", {
-                createdAt: Date.now(),
+            const createdAt = Date.now();
+            const room: RoomState = {
+                createdAt,
+                expiresAt: createdAt + ROOM_LIFETIME_MS,
                 player1UserId: hostUserId,
                 player2UserId: null,
                 match: { phase: "waiting" },
-            });
+            };
+
+            await txn.put("room", room);
+            await txn.setAlarm(getNextAlarm(room));
         });
     }
 
@@ -41,23 +64,35 @@ export class MyDurableObject extends DurableObject<Env> {
             return new Response("Sign in required", { status: 401 });
         }
 
-        const seat = await this.claimSeat(userId);
+        const response = await this.ctx.blockConcurrencyWhile(async () => {
+            const seat = await this.claimSeat(userId);
 
-        if (seat === "not-found") {
-            return new Response("Room not found", { status: 404 });
+            if (seat === "expired") {
+                await this.closeRoom("Room expired");
+                return new Response("Room not found", { status: 404 });
+            }
+
+            if (seat === "not-found") {
+                return new Response("Room not found", { status: 404 });
+            }
+
+            if (seat === "full") {
+                return new Response("Room full", { status: 409 });
+            }
+
+            const { 0: client, 1: server } = new WebSocketPair();
+
+            this.ctx.acceptWebSocket(server, [`seat:${seat}`]);
+            server.send(JSON.stringify({ type: "joined", seat }));
+
+            return new Response(null, { status: 101, webSocket: client });
+        });
+
+        if (response.status === 101) {
+            await this.broadcastRoomStatus();
         }
 
-        if (seat === "full") {
-            return new Response("Room full", { status: 409 });
-        }
-
-        const { 0: client, 1: server } = new WebSocketPair();
-
-        this.ctx.acceptWebSocket(server, [`seat:${seat}`]);
-        server.send(JSON.stringify({ type: "joined", seat }));
-        await this.broadcastRoomStatus();
-
-        return new Response(null, { status: 101, webSocket: client });
+        return response;
     }
 
     async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
@@ -71,23 +106,32 @@ export class MyDurableObject extends DurableObject<Env> {
     }
 
     async alarm(): Promise<void> {
-        const started = await this.ctx.storage.transaction(async (txn) => {
-            const room = await txn.get<RoomState>("room");
+        const started = await this.ctx.blockConcurrencyWhile(async () => {
+            const room = await this.ctx.storage.get<RoomState>("room");
+            if (!room) return false;
 
-            if (!room || room.match?.phase !== "starting") return false;
+            const now = Date.now();
 
-            const match = advanceMatch(room.match, {
-                type: "countdown_elapsed",
-                now: Date.now(),
-            });
-
-            if (match.phase === "starting") {
-                await txn.setAlarm(match.startsAt);
+            if (now >= getRoomExpiry(room)) {
+                await this.closeRoom("Room expired");
                 return false;
             }
 
-            room.match = match;
-            await txn.put("room", room);
+            if (room.match?.phase !== "starting" || now < room.match.startsAt) {
+                await this.ctx.storage.setAlarm(getNextAlarm(room));
+                return false;
+            }
+
+            room.match = advanceMatch(room.match, {
+                type: "countdown_elapsed",
+                now,
+            });
+
+            await this.ctx.storage.transaction(async (txn) => {
+                await txn.put("room", room);
+                await txn.setAlarm(getNextAlarm(room));
+            });
+
             return true;
         });
 
@@ -97,27 +141,43 @@ export class MyDurableObject extends DurableObject<Env> {
     private async claimSeat(userId: string): Promise<SeatResult> {
         return this.ctx.storage.transaction(async (txn) => {
             const room = await txn.get<RoomState>("room");
-
             if (!room) return "not-found";
-            if (room.player1UserId === userId) return 1;
-            if (room.player2UserId === userId) return 2;
+
+            const now = Date.now();
+            if (now >= getRoomExpiry(room)) return "expired";
+
+            if (room.player1UserId === userId || room.player2UserId === userId) {
+                await txn.setAlarm(getNextAlarm(room));
+                return room.player1UserId === userId ? 1 : 2;
+            }
+
             if (room.player2UserId !== null) return "full";
 
-            const match = advanceMatch(room.match ?? { phase: "waiting" }, {
+            room.player2UserId = userId;
+            room.match = advanceMatch(room.match ?? { phase: "waiting" }, {
                 type: "guest_joined",
-                now: Date.now(),
+                now,
             });
 
-            room.player2UserId = userId;
-            room.match = match;
             await txn.put("room", room);
-
-            if (match.phase === "starting") {
-                await txn.setAlarm(match.startsAt);
-            }
+            await txn.setAlarm(getNextAlarm(room));
 
             return 2;
         });
+    }
+
+    private async closeRoom(reason: string): Promise<void> {
+        await this.ctx.storage.deleteAll();
+        await this.ctx.storage.deleteAlarm();
+
+        const message = JSON.stringify({ type: "room_closed", reason });
+
+        for (const socket of this.ctx.getWebSockets()) {
+            if (socket.readyState !== WebSocket.OPEN) continue;
+
+            socket.send(message);
+            socket.close(1000, reason);
+        }
     }
 
     private async loadPublicPlayer(userId: string | null): Promise<PublicPlayer | null> {
@@ -141,9 +201,9 @@ export class MyDurableObject extends DurableObject<Env> {
                 this.loadPublicPlayer(player2UserId),
             ]);
 
-            // A seat or match phase can change while D1 is loading the profiles.
+            // A seat or match phase can change while D1 loads the profiles.
             room = await this.ctx.storage.get<RoomState>("room");
-            if (!room) return;
+            if (!room || Date.now() >= getRoomExpiry(room)) return;
 
             if (room.player1UserId !== player1UserId || room.player2UserId !== player2UserId) {
                 continue;
@@ -177,31 +237,32 @@ export class MyDurableObject extends DurableObject<Env> {
         }
     }
 
-    async leave(userId: string): Promise<"left" | "closed" | "not-found"> {
-        return this.ctx.blockConcurrencyWhile(async () => {
+    async leave(userId: string): Promise<LeaveResult> {
+        const result = await this.ctx.blockConcurrencyWhile(async (): Promise<LeaveResult> => {
             const room = await this.ctx.storage.get<RoomState>("room");
             if (!room) return "not-found";
 
-            if (room.player1UserId === userId) {
-                await this.ctx.storage.deleteAlarm();
-                await this.ctx.storage.deleteAll();
+            if (room.player1UserId !== userId && room.player2UserId !== userId) {
+                return "not-found";
+            }
 
-                for (const socket of this.ctx.getWebSockets()) {
-                    if (socket.readyState === WebSocket.OPEN) {
-                        socket.send(JSON.stringify({ type: "room_closed" }));
-                        socket.close(1000, "Room closed");
-                    }
-                }
-
+            if (Date.now() >= getRoomExpiry(room)) {
+                await this.closeRoom("Room expired");
                 return "closed";
             }
 
-            if (room.player2UserId !== userId) return "not-found";
+            if (room.player1UserId === userId) {
+                await this.closeRoom("Room closed");
+                return "closed";
+            }
 
             room.player2UserId = null;
             room.match = { phase: "waiting" };
-            await this.ctx.storage.put("room", room);
-            await this.ctx.storage.deleteAlarm();
+
+            await this.ctx.storage.transaction(async (txn) => {
+                await txn.put("room", room);
+                await txn.setAlarm(getNextAlarm(room));
+            });
 
             for (const socket of this.ctx.getWebSockets("seat:2")) {
                 if (socket.readyState === WebSocket.OPEN) {
@@ -209,9 +270,12 @@ export class MyDurableObject extends DurableObject<Env> {
                 }
             }
 
-            await this.broadcastRoomStatus();
             return "left";
         });
+
+        if (result === "left") await this.broadcastRoomStatus();
+
+        return result;
     }
 }
 
