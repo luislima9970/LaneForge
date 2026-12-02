@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { claimRoomMembership, findActiveRoomMembership, releaseAllRoomMemberships, releaseRoomMembership } from "../db/room";
 import { findPublicPlayerById } from "../db/user";
 import type { PublicPlayer } from "../db/user";
 import { advanceMatch } from "../match/lifecycle";
@@ -9,6 +10,7 @@ const ROOM_LIFETIME_MS = 60 * 60 * 1_000;
 type Seat = 1 | 2;
 
 type RoomState = {
+    roomId?: string;
     createdAt: number;
     expiresAt?: number;
     player1UserId: string;
@@ -16,7 +18,8 @@ type RoomState = {
     match?: MatchState;
 };
 
-type SeatResult = Seat | "not-found" | "full" | "expired";
+type InitializeResult = { roomId: string; created: boolean } | null;
+type SeatResult = Seat | "not-found" | "full" | "expired" | "already-in-room";
 type LeaveResult = "left" | "closed" | "not-found";
 
 function getRoomExpiry(room: RoomState): number {
@@ -34,22 +37,50 @@ function getNextAlarm(room: RoomState): number {
 }
 
 export class MyDurableObject extends DurableObject<Env> {
-    async initialize(hostUserId: string): Promise<void> {
-        await this.ctx.storage.transaction(async (txn) => {
-            const existingRoom = await txn.get<RoomState>("room");
-            if (existingRoom) return;
-
+    async initialize(roomId: string, hostUserId: string): Promise<InitializeResult> {
+        return this.ctx.blockConcurrencyWhile(async () => {
             const createdAt = Date.now();
-            const room: RoomState = {
+            const expiresAt = createdAt + ROOM_LIFETIME_MS;
+
+            const claimed = await claimRoomMembership(
+                this.env.laneforge_db,
+                { userId: hostUserId, roomId, expiresAt },
                 createdAt,
-                expiresAt: createdAt + ROOM_LIFETIME_MS,
+            );
+
+            if (!claimed) {
+                const existing = await findActiveRoomMembership(
+                    this.env.laneforge_db,
+                    hostUserId,
+                    Date.now(),
+                );
+
+                return existing ? { roomId: existing.roomId, created: false } : null;
+            }
+
+            const room: RoomState = {
+                roomId,
+                createdAt,
+                expiresAt,
                 player1UserId: hostUserId,
                 player2UserId: null,
                 match: { phase: "waiting" },
             };
 
-            await txn.put("room", room);
-            await txn.setAlarm(getNextAlarm(room));
+            try {
+                await this.saveRoom(room);
+            } catch (error) {
+                await releaseRoomMembership(
+                    this.env.laneforge_db,
+                    hostUserId,
+                    roomId,
+                ).catch((cleanupError) => {
+                    console.error("Could not release the host's reservation", cleanupError);
+                });
+                throw error;
+            }
+
+            return { roomId, created: true };
         });
     }
 
@@ -59,16 +90,23 @@ export class MyDurableObject extends DurableObject<Env> {
         }
 
         const userId = request.headers.get("X-LaneForge-User-Id");
+        const roomId = request.headers.get("X-LaneForge-Room-Id");
 
         if (!userId) {
             return new Response("Sign in required", { status: 401 });
         }
 
+        if (!roomId) {
+            return new Response("Room ID required", { status: 400 });
+        }
+
         const response = await this.ctx.blockConcurrencyWhile(async () => {
-            const seat = await this.claimSeat(userId);
+            const seat = await this.claimSeat(roomId, userId);
 
             if (seat === "expired") {
-                await this.closeRoom("Room expired");
+                const room = await this.ctx.storage.get<RoomState>("room");
+                if (room) await this.closeRoom(room, "Room expired");
+
                 return new Response("Room not found", { status: 404 });
             }
 
@@ -78,6 +116,10 @@ export class MyDurableObject extends DurableObject<Env> {
 
             if (seat === "full") {
                 return new Response("Room full", { status: 409 });
+            }
+
+            if (seat === "already-in-room") {
+                return new Response("You are already in another room", { status: 409 });
             }
 
             const { 0: client, 1: server } = new WebSocketPair();
@@ -113,7 +155,7 @@ export class MyDurableObject extends DurableObject<Env> {
             const now = Date.now();
 
             if (now >= getRoomExpiry(room)) {
-                await this.closeRoom("Room expired");
+                await this.closeRoom(room, "Room expired");
                 return false;
             }
 
@@ -127,48 +169,96 @@ export class MyDurableObject extends DurableObject<Env> {
                 now,
             });
 
-            await this.ctx.storage.transaction(async (txn) => {
-                await txn.put("room", room);
-                await txn.setAlarm(getNextAlarm(room));
-            });
-
+            await this.saveRoom(room);
             return true;
         });
 
         if (started) await this.broadcastRoomStatus();
     }
 
-    private async claimSeat(userId: string): Promise<SeatResult> {
-        return this.ctx.storage.transaction(async (txn) => {
-            const room = await txn.get<RoomState>("room");
-            if (!room) return "not-found";
+    private async claimSeat(roomId: string, userId: string): Promise<SeatResult> {
+        const room = await this.ctx.storage.get<RoomState>("room");
+        if (!room) return "not-found";
 
-            const now = Date.now();
-            if (now >= getRoomExpiry(room)) return "expired";
+        const now = Date.now();
+        const expiresAt = getRoomExpiry(room);
+        if (now >= expiresAt) return "expired";
 
-            if (room.player1UserId === userId || room.player2UserId === userId) {
-                await txn.setAlarm(getNextAlarm(room));
-                return room.player1UserId === userId ? 1 : 2;
-            }
+        const isHost = room.player1UserId === userId;
+        const isGuest = room.player2UserId === userId;
 
-            if (room.player2UserId !== null) return "full";
+        if (!isHost && !isGuest && room.player2UserId !== null) {
+            return "full";
+        }
 
+        const claimed = await claimRoomMembership(
+            this.env.laneforge_db,
+            { userId, roomId, expiresAt },
+            now,
+        );
+
+        if (!claimed) {
+            const existing = await findActiveRoomMembership(
+                this.env.laneforge_db,
+                userId,
+                Date.now(),
+            );
+
+            if (Date.now() >= expiresAt) return "expired";
+            if (existing?.roomId !== roomId) return "already-in-room";
+        }
+
+        const joinedAt = Date.now();
+        if (joinedAt >= expiresAt) return "expired";
+
+        room.roomId = roomId;
+
+        if (!isHost && !isGuest) {
             room.player2UserId = userId;
             room.match = advanceMatch(room.match ?? { phase: "waiting" }, {
                 type: "guest_joined",
-                now,
+                now: joinedAt,
             });
+        }
 
+        try {
+            await this.saveRoom(room);
+        } catch (error) {
+            if (claimed) {
+                await releaseRoomMembership(
+                    this.env.laneforge_db,
+                    userId,
+                    roomId,
+                ).catch((cleanupError) => {
+                    console.error("Could not release the seat reservation", cleanupError);
+                });
+            }
+
+            throw error;
+        }
+
+        return isHost ? 1 : 2;
+    }
+
+    private async saveRoom(room: RoomState): Promise<void> {
+        await this.ctx.storage.transaction(async (txn) => {
             await txn.put("room", room);
             await txn.setAlarm(getNextAlarm(room));
-
-            return 2;
         });
     }
 
-    private async closeRoom(reason: string): Promise<void> {
+    private async closeRoom(room: RoomState, reason: string): Promise<void> {
         await this.ctx.storage.deleteAll();
         await this.ctx.storage.deleteAlarm();
+
+        if (room.roomId) {
+            await releaseAllRoomMemberships(
+                this.env.laneforge_db,
+                room.roomId,
+            ).catch((error) => {
+                console.error("Could not release the room memberships", error);
+            });
+        }
 
         const message = JSON.stringify({ type: "room_closed", reason });
 
@@ -247,27 +337,33 @@ export class MyDurableObject extends DurableObject<Env> {
             }
 
             if (Date.now() >= getRoomExpiry(room)) {
-                await this.closeRoom("Room expired");
+                await this.closeRoom(room, "Room expired");
                 return "closed";
             }
 
             if (room.player1UserId === userId) {
-                await this.closeRoom("Room closed");
+                await this.closeRoom(room, "Room closed");
                 return "closed";
             }
 
             room.player2UserId = null;
             room.match = { phase: "waiting" };
-
-            await this.ctx.storage.transaction(async (txn) => {
-                await txn.put("room", room);
-                await txn.setAlarm(getNextAlarm(room));
-            });
+            await this.saveRoom(room);
 
             for (const socket of this.ctx.getWebSockets("seat:2")) {
                 if (socket.readyState === WebSocket.OPEN) {
                     socket.close(1000, "Left room");
                 }
+            }
+
+            if (room.roomId) {
+                await releaseRoomMembership(
+                    this.env.laneforge_db,
+                    userId,
+                    room.roomId,
+                ).catch((error) => {
+                    console.error("Could not release the guest membership", error);
+                });
             }
 
             return "left";

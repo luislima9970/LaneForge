@@ -44,12 +44,18 @@ export async function handleRoomRequest(
 async function createRoom(env: Env, userId: string): Promise<Response> {
     const roomId = crypto.randomUUID();
     const room = env.MY_DURABLE_OBJECT.getByName(roomId);
+    const result = await room.initialize(roomId, userId);
 
-    await room.initialize(userId);
+    if (result === null) {
+        return Response.json(
+            { error: "Your room membership changed. Please try again." },
+            { status: 409 },
+        );
+    }
 
     return Response.json(
-        { message: `Created Room ${roomId} successfully!`, id: roomId },
-        { status: 201 },
+        { id: result.roomId },
+        { status: result.created ? 201 : 200 },
     );
 }
 
@@ -63,6 +69,7 @@ function connectToRoom(
     const forwardedRequest = new Request(request);
 
     forwardedRequest.headers.set("X-LaneForge-User-Id", userId);
+    forwardedRequest.headers.set("X-LaneForge-Room-Id", roomId);
 
     return room.fetch(forwardedRequest);
 }
@@ -84,3 +91,4 @@ async function leaveRoom(
 
     return new Response(null, { status: 204 });
 }
+
