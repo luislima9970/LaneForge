@@ -1,0 +1,16 @@
+.card-face {
+    display: inline-grid;
+    width: var(--card-width, 10rem);
+    aspect-ratio: 1036 / 1372;
+}
+
+.card-face > img {
+    grid-area: 1 / 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    pointer-events: none;
+    user-select: none;
+}
+
