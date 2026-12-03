@@ -4,6 +4,9 @@ import { getCurrentUser } from "./current-user";
 import { chooseUsername } from "./onboarding";
 import { handleRoomRequest } from "./rooms";
 import { selectAvatar } from "./avatars";
+import { listOwnedCards } from "../db/card";
+import { listUserDecks } from "../db/deck";
+import { listForges } from "../db/forge";
 
 type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
@@ -50,6 +53,27 @@ const routes: ReadonlyMap<string, ApiRoute> = new Map<string, ApiRoute>([
     ["PUT /api/me/avatar", {
         access: "complete-profile",
         handle: (request, env, user) => selectAvatar(request, env, user.id),
+    }],
+    ["GET /api/me/cards", {
+        access: "complete-profile",
+        handle: async (_request, env, user) => {
+            const cards = await listOwnedCards(env.laneforge_db, user.id);
+            return Response.json({ cards }, { headers });
+        },
+    }],
+    ["GET /api/forges", {
+        access: "complete-profile",
+        handle: async (_request, env) => {
+            const forges = await listForges(env.laneforge_db);
+            return Response.json({ forges }, { headers });
+        },
+    }],
+    ["GET /api/me/decks", {
+        access: "complete-profile",
+        handle: async (_request, env, user) => {
+            const decks = await listUserDecks(env.laneforge_db, user.id);
+            return Response.json({ decks }, { headers });
+        },
     }],
 ]);
 
