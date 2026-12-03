@@ -2,7 +2,7 @@
 
 ## Match setup
 
-- Each player starts with a **15 HP Forge** equipped with **Overcharge**.
+- Each player starts with a **25 HP Forge** equipped with **Overcharge**.
 - Both players use the same fixed **12-card deck**, shuffled independently. Each card has an Energy cost and a Power value.
 - Each player draws **3 cards** before round 1. Hands and deck order are private.
 - The board starts empty. Each of the **3 lanes** has **4 card slots per player**. Played cards stay in their lanes for the rest of the match.
@@ -26,7 +26,7 @@
 | 5 | 5 | 5 |
 | 6–10 | 6 | 5 |
 
-## Forge ability — Overcharge
+## Forge ability Overcharge
 
 - **Cost.** Pay **2 HP** from your own Forge. Your Forge must have at least **3 HP** to activate.
 - **Limit.** Once per player per match.
