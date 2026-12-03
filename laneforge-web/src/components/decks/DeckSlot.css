@@ -1,0 +1,20 @@
+.deck-slot {
+    --card-width: 100%;
+
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    aspect-ratio: 1036 / 1372;
+    border-radius: 0.375rem;
+}
+
+.deck-slot[data-empty] {
+    outline: 1px dashed var(--deck-slot-border, #767676);
+    outline-offset: -1px;
+}
+
+.deck-slot__number {
+    color: var(--deck-slot-label, #767676);
+    font-size: 0.875rem;
+}
+

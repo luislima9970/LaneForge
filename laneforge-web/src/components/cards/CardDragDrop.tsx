@@ -2,11 +2,12 @@ import { DragDropProvider, DragOverlay, useDraggable, useDroppable } from "@dnd-
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import { CardDragPreview } from "./CardDragPreview";
+import "./CardDragDrop.css";
 
 type CardDragDropProps = {
     children: ReactNode;
     renderPreview: (sourceId: string) => ReactNode;
-    onCardDrop: (sourceId: string, targetId: string) => void;
+    onCardDrop: (sourceId: string, targetId: string) => boolean;
 };
 
 export function CardDragDrop({
@@ -14,46 +15,50 @@ export function CardDragDrop({
     renderPreview,
     onCardDrop,
 }: CardDragDropProps) {
-    const didDrop = useRef(false);
+    const acceptedDrop = useRef(false);
 
     return (
         <DragDropProvider
             onDragStart={() => {
-                didDrop.current = false;
+                acceptedDrop.current = false;
             }}
             onDragEnd={({ canceled, operation }) => {
                 const { source, target } = operation;
 
                 if (!canceled && source && target) {
-                    didDrop.current = true;
-                    onCardDrop(String(source.id), String(target.id));
+                    acceptedDrop.current = onCardDrop(
+                        String(source.id),
+                        String(target.id),
+                    );
                 }
             }}
         >
             {children}
 
             <DragOverlay
-                dropAnimation={async ({ element, feedbackElement }) => {
-                    if (
-                        didDrop.current ||
-                        !element.isConnected ||
-                        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ) {
+                dropAnimation={async ({ element, feedbackElement, placeholder }) => {
+                    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
                         return;
                     }
 
                     const from = feedbackElement.getBoundingClientRect();
-                    const to = element.getBoundingClientRect();
+                    const origin = placeholder?.isConnected ? placeholder : element;
+                    const to = origin.getBoundingClientRect();
                     const dx = to.left - from.left;
                     const dy = to.top - from.top;
-
                     const current = getComputedStyle(feedbackElement).transform;
-                    const transform = current === "none" ? "" : current;
+                    const transform = current === "none" ? "" : ` ${current}`;
+
+                    await new Promise<void>((resolve) => {
+                        requestAnimationFrame(() => resolve());
+                    });
+
+                    if (acceptedDrop.current || !feedbackElement.isConnected) return;
 
                     const animation = feedbackElement.animate(
                         [
                             { transform: current },
-                            { transform: `translate(${dx}px, ${dy}px) ${transform}` },
+                            { transform: `translate(${dx}px, ${dy}px)${transform}` },
                         ],
                         {
                             duration: 300,
@@ -72,6 +77,72 @@ export function CardDragDrop({
                 )}
             </DragOverlay>
         </DragDropProvider>
+    );
+}
+
+type DraggableCardProps = {
+    id: string;
+    children: ReactNode;
+    disabled?: boolean;
+    onClick?: () => void;
+};
+
+export function DraggableCard({
+    id,
+    children,
+    disabled = false,
+    onClick,
+}: DraggableCardProps) {
+    const { ref, isDragging, isDropping } = useDraggable({
+        id,
+        type: "card",
+        disabled,
+    });
+
+    return (
+        <button
+            ref={ref}
+            className="draggable-card"
+            type="button"
+            disabled={disabled}
+            onClick={onClick}
+            data-dragging={isDragging || isDropping || undefined}
+        >
+            <span className="draggable-card__content">{children}</span>
+        </button>
+    );
+}
+
+type CardDropZoneProps = {
+    id: string;
+    label: string;
+    children: ReactNode;
+    className?: string;
+    disabled?: boolean;
+};
+
+export function CardDropZone({
+    id,
+    label,
+    children,
+    className,
+    disabled = false,
+}: CardDropZoneProps) {
+    const { ref, isDropTarget } = useDroppable({
+        id,
+        accept: "card",
+        disabled,
+    });
+
+    return (
+        <section
+            ref={ref}
+            className={className}
+            aria-label={label}
+            data-drop-target={isDropTarget || undefined}
+        >
+            {children}
+        </section>
     );
 }
 

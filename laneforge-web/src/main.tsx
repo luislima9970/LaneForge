@@ -1,11 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { CardDragTest } from "./components/cards/CardDragTest";
+import App from "./App";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
-        <CardDragTest />
+        <App />
     </StrictMode>,
 );
 

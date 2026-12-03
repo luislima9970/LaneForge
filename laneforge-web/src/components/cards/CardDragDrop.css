@@ -1,0 +1,29 @@
+.draggable-card {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+}
+
+.draggable-card:disabled {
+    cursor: default;
+}
+
+.draggable-card__content {
+    display: block;
+}
+
+.draggable-card[data-dragging] .draggable-card__content {
+    opacity: 0;
+}
+
+.card-drag-preview {
+    pointer-events: none;
+}
+
+.card-drag-preview__content {
+    will-change: transform;
+}
+
