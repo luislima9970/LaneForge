@@ -5,9 +5,30 @@ import "./DeckSlot.css";
 type DeckSlotProps = {
     number: number;
     children?: ReactNode;
+    onRemove?: () => void;
 };
 
-export function DeckSlot({ number, children }: DeckSlotProps) {
+const X_PIXELS: ReadonlyArray<readonly [number, number]> = [
+    [0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6],
+    [6, 0], [5, 1], [4, 2], [2, 4], [1, 5], [0, 6],
+];
+
+function PixelX() {
+    return (
+        <svg
+            viewBox="0 0 7 7"
+            shapeRendering="crispEdges"
+            aria-hidden="true"
+            focusable="false"
+        >
+            {X_PIXELS.map(([x, y]) => (
+                <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="currentColor" />
+            ))}
+        </svg>
+    );
+}
+
+export function DeckSlot({ number, children, onRemove }: DeckSlotProps) {
     const isEmpty = children == null;
     const { ref, isDropTarget } = useDroppable({
         id: `deck-slot-${number}`,
@@ -32,7 +53,21 @@ export function DeckSlot({ number, children }: DeckSlotProps) {
                         +
                     </span>
                 </>
-            ) : children}
+            ) : (
+                <>
+                    {children}
+                    {onRemove && (
+                        <button
+                            type="button"
+                            className="deck-slot__remove"
+                            aria-label={`Remove card from slot ${number}`}
+                            onClick={onRemove}
+                        >
+                            <PixelX />
+                        </button>
+                    )}
+                </>
+            )}
         </li>
     );
 }

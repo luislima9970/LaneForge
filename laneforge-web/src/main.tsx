@@ -47,7 +47,10 @@ function DeckDragDemo() {
                 )}
 
                 <h2>Deck</h2>
-                <DeckGrid slots={placedSlot === null ? {} : { [placedSlot]: TEST_CARD }} />
+                <DeckGrid
+                    slots={placedSlot === null ? {} : { [placedSlot]: TEST_CARD }}
+                    onRemove={() => setPlacedSlot(null)}
+                />
             </CardDragDrop>
 
             <button type="button" disabled={placedSlot === null} onClick={() => setPlacedSlot(null)}>

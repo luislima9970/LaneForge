@@ -1,6 +1,6 @@
 .deck-grid {
     display: grid;
-    grid-template-columns: repeat(var(--deck-columns), minmax(0, 11rem));
+    grid-template-columns: repeat(var(--deck-columns, 5), minmax(0, 11rem));
     justify-content: center;
     gap: 1.25rem;
     margin: 0;

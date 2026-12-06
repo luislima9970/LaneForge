@@ -9,7 +9,12 @@ export type DeckSlots = Readonly<Partial<Record<number, {
     imageUrl: string;
 }>>>;
 
-export function DeckGrid({ slots }: { slots: DeckSlots }) {
+type DeckGridProps = {
+    slots: DeckSlots;
+    onRemove?: (slot: number) => void;
+};
+
+export function DeckGrid({ slots, onRemove }: DeckGridProps) {
     const columns = Math.ceil(DECK_MAX_SIZE / 2);
 
     return (
@@ -23,7 +28,11 @@ export function DeckGrid({ slots }: { slots: DeckSlots }) {
                 const card = slots[number];
 
                 return (
-                    <DeckSlot key={number} number={number}>
+                    <DeckSlot
+                        key={number}
+                        number={number}
+                        onRemove={onRemove ? () => onRemove(number) : undefined}
+                    >
                         {card ? <CardFace {...card} /> : null}
                     </DeckSlot>
                 );
