@@ -1,33 +1,34 @@
+import type { CSSProperties } from "react";
 import { DECK_MAX_SIZE } from "../../../../models/deck";
-import { CardDropZone } from "../cards/CardDragDrop";
 import { CardFace } from "../cards/CardFace";
 import { DeckSlot } from "./DeckSlot";
 import "./DeckGrid.css";
 
-type DeckGridProps = {
-    cards: readonly { name: string; imageUrl: string }[];
-};
+export type DeckSlots = Readonly<Partial<Record<number, {
+    name: string;
+    imageUrl: string;
+}>>>;
 
-export function DeckGrid({ cards }: DeckGridProps) {
+export function DeckGrid({ slots }: { slots: DeckSlots }) {
+    const columns = Math.ceil(DECK_MAX_SIZE / 2);
+
     return (
-        <CardDropZone
-            id="deck"
-            label="Deck"
-            className="deck-grid-drop-zone"
-            disabled={cards.length >= DECK_MAX_SIZE}
+        <ol
+            className="deck-grid"
+            style={{ "--deck-columns": columns } as CSSProperties}
+            aria-label="Deck slots"
         >
-            <ol className="deck-grid" aria-label="Deck slots">
-                {Array.from({ length: DECK_MAX_SIZE }, (_, index) => {
-                    const card = cards[index];
+            {Array.from({ length: DECK_MAX_SIZE }, (_, index) => {
+                const number = index + 1;
+                const card = slots[number];
 
-                    return (
-                        <DeckSlot key={index} number={index + 1}>
-                            {card ? <CardFace {...card} /> : null}
-                        </DeckSlot>
-                    );
-                })}
-            </ol>
-        </CardDropZone>
+                return (
+                    <DeckSlot key={number} number={number}>
+                        {card ? <CardFace {...card} /> : null}
+                    </DeckSlot>
+                );
+            })}
+        </ol>
     );
 }
 
