@@ -1,81 +1,72 @@
+import type { Card } from "../../../models/card";
 import { DECK_MAX_SIZE } from "../../../models/deck";
-import { useDeck } from "../hooks/useDeck";
+import { CardSearch } from "./cards/CardSearch";
+import type { CollectionCard } from "./cards/CardSearch";
+import { CardDragDrop } from "./cards/CardDragDrop";
+import { CardFace } from "./cards/CardFace";
+import { DeckGrid } from "./decks/DeckGrid";
+import "./DeckBuilder.css";
 
-export function DeckBuilder() {
-    const deck = useDeck();
+type DeckBuilderProps = {
+    collection: readonly Card[];
+    cards: readonly { slot: number; cardId: string }[];
+    onPlaceCard: (slot: number, cardId: string) => boolean;
+    onRemoveCard: (slot: number) => void;
+};
+
+function toCollectionCard(card: Card): CollectionCard {
+    return {
+        id: card.id,
+        name: card.name,
+        cost: card.cost,
+        basePower: card.basePower,
+        imageUrl: card.id === "forge-apprentice"
+            ? "/cards/forge-apprentice.svg"
+            : `/${card.artKey.replace(/^\/+/, "")}`,
+    };
+}
+
+export function DeckBuilder({
+    collection,
+    cards,
+    onPlaceCard,
+    onRemoveCard,
+}: DeckBuilderProps) {
+    const collectionCards = collection.map(toCollectionCard);
+    const cardsById = new Map(collectionCards.map((card) => [card.id, card]));
+    const slots: Partial<Record<number, CollectionCard>> = {};
+
+    for (const { slot, cardId } of cards) {
+        const card = cardsById.get(cardId);
+        if (card) slots[slot] = card;
+    }
+
+    function handleCardDrop(cardId: string, targetId: string): boolean {
+        const match = /^deck-slot-([1-9]\d*)$/.exec(targetId);
+        if (!match || !cardsById.has(cardId)) return false;
+
+        const slot = Number(match[1]);
+        return slot <= DECK_MAX_SIZE && onPlaceCard(slot, cardId);
+    }
 
     return (
-        <section aria-labelledby="deck-builder-title">
-            <h2 id="deck-builder-title">Deck builder</h2>
+        <section aria-label="Deck builder">
+            <CardDragDrop
+                renderPreview={(cardId) => {
+                    const card = cardsById.get(cardId);
 
-            {deck.loading && <p role="status">Loading your cards and forges…</p>}
-            {deck.error && <p role="alert">{deck.error}</p>}
+                    return card
+                        ? <CardFace name={card.name} imageUrl={card.imageUrl} />
+                        : null;
+                }}
+                onCardDrop={handleCardDrop}
+            >
+                <h3>Selected cards</h3>
+                <p role="status">{cards.length} / {DECK_MAX_SIZE} cards</p>
 
-            {!deck.loading && !deck.error && (
-                <>
-                    <label>
-                        Deck name
-                        <input
-                            value={deck.name}
-                            onChange={(event) => deck.setName(event.target.value)}
-                        />
-                    </label>
-
-                    <label>
-                        Forge
-                        <select
-                            value={deck.forgeId}
-                            onChange={(event) => deck.setForgeId(event.target.value)}
-                        >
-                            <option value="">Choose a forge</option>
-                            {deck.forges.map((forge) => (
-                                <option key={forge.id} value={forge.id}>
-                                    {forge.name} · {forge.hp} HP
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-
-                    {deck.forges.length === 0 && <p>No forges available yet.</p>}
-
-                    <h3>Selected cards</h3>
-                    <p role="status">
-                        {deck.selectedCards.length} / {DECK_MAX_SIZE} cards
-                    </p>
-
-                    <ol>
-                        {deck.selectedCards.map((card, index) => (
-                            <li key={`${card.id}-${index}`}>
-                                {card.name}{" "}
-                                <button
-                                    type="button"
-                                    onClick={() => deck.removeCard(index)}
-                                    aria-label={`Remove ${card.name} from slot ${index + 1}`}
-                                >
-                                    Remove
-                                </button>
-                            </li>
-                        ))}
-                    </ol>
-
-                    <h3>Your collection</h3>
-                    {deck.cards.length === 0 && <p>You have no cards yet.</p>}
-
-                    <ul>
-                        {deck.cards.map((card) => (
-                            <li key={card.id}>
-                                <button
-                                    type="button"
-                                    disabled={deck.isFull}
-                                    onClick={() => deck.addCard(card)}
-                                >
-                                    Add {card.name} · {card.cost} cost · {card.basePower} power
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </>
-            )}
+                <DeckGrid slots={slots} onRemove={onRemoveCard} />
+                <CardSearch cards={collectionCards} />
+            </CardDragDrop>
         </section>
     );
 }
