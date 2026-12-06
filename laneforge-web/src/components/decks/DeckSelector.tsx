@@ -1,4 +1,5 @@
 import type { Deck } from "../../../../models/deck";
+import "./DeckSelector.css";
 
 type DeckSelectorProps = {
     decks: readonly Deck[];
@@ -16,9 +17,10 @@ export function DeckSelector({
     return (
         <ul className="deck-selector" aria-label="Your decks">
             {decks.map((deck) => (
-                <li key={deck.id}>
+                <li key={deck.id} className="deck-selector__item">
                     <button
                         type="button"
+                        className="deck-selector__button"
                         aria-pressed={deck.id === selectedId}
                         onClick={() => onSelect(deck.id)}
                     >
@@ -27,8 +29,12 @@ export function DeckSelector({
                 </li>
             ))}
 
-            <li>
-                <button type="button" onClick={onCreate}>
+            <li className="deck-selector__item">
+                <button
+                    type="button"
+                    className="deck-selector__add"
+                    onClick={onCreate}
+                >
                     <span aria-hidden="true">+</span> Add new deck
                 </button>
             </li>

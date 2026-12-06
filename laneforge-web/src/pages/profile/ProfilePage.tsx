@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { DeckBuilder } from "../../components/DeckBuilder";
+import { DeckSelector } from "../../components/decks/DeckSelector";
 import { useDeck } from "../../hooks/useDeck";
 import { useProfile } from "../../hooks/useProfile";
 import { BackgroundEffect } from "../../effects/BackgroundEffect";
@@ -8,10 +9,87 @@ import { AvatarPickerDialog } from "./AvatarDialog";
 import "../../styles/animations.css";
 import "./ProfilePage.css";
 
+function ProfileDecks() {
+  const {
+    cards,
+    decks,
+    selectedDeck,
+    selectedId,
+    selectDeck,
+    createDeck,
+    setName,
+    placeCard,
+    removeCard,
+    loading,
+    error,
+  } = useDeck();
+  const [builderOpen, setBuilderOpen] = useState(true);
+  const editorId = useId();
+
+  return (
+    <section className="deck-builder" aria-labelledby="profile-decks-title">
+      <h2 id="profile-decks-title">Decks</h2>
+
+      {loading && <p role="status">Loading your decks and cards…</p>}
+      {error && <p className="profile-error" role="alert">{error}</p>}
+
+      {!loading && !error && (
+        <>
+          <DeckSelector
+            decks={decks}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              selectDeck(id);
+              setBuilderOpen(true);
+            }}
+            onCreate={() => {
+              createDeck();
+              setBuilderOpen(true);
+            }}
+          />
+
+          {selectedDeck && (
+            <>
+              <div className="deck-builder__controls">
+                <button
+                  type="button"
+                  aria-expanded={builderOpen}
+                  aria-controls={editorId}
+                  onClick={() => setBuilderOpen((open) => !open)}
+                >
+                  {builderOpen ? "Minimize builder" : "Expand builder"}
+                </button>
+              </div>
+
+              <div id={editorId} hidden={!builderOpen}>
+                <div className="deck-builder__controls">
+                  <label>
+                    Deck name
+                    <input
+                      value={selectedDeck.name}
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <DeckBuilder
+                  collection={cards}
+                  cards={selectedDeck.cards}
+                  onPlaceCard={placeCard}
+                  onRemoveCard={removeCard}
+                />
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function ProfilePage() {
   const { profile, loading, loadError, selectAvatar, savingAvatar, avatarError } =
     useProfile();
-  const { cards, selectedDeck, placeCard, removeCard } = useDeck();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
@@ -40,12 +118,7 @@ export function ProfilePage() {
               error={avatarError}
             />
 
-            <DeckBuilder
-              collection={cards}
-              cards={selectedDeck?.cards ?? []}
-              onPlaceCard={placeCard}
-              onRemoveCard={removeCard}
-            />
+            <ProfileDecks />
           </>
         )}
       </div>

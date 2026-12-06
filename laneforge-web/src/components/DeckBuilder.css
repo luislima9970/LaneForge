@@ -41,7 +41,7 @@
     list-style: none;
 }
 
-.deck-builder__collection > li {
+.deck-builder__collection>li {
     min-width: 0;
 }
 
@@ -62,3 +62,10 @@
     overflow-wrap: anywhere;
 }
 
+.deck-builder__collection [data-in-deck] .card-face {
+    filter: grayscale(1);
+    opacity: 0.55;
+    max-height: min(28rem, 55dvh);
+    overflow-y: auto;
+    padding: 0.25rem 0.5rem 0.5rem 0.25rem;
+}

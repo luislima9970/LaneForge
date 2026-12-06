@@ -91,18 +91,23 @@ export function useDeck() {
             !Number.isInteger(slot) ||
             slot < 1 ||
             slot > DECK_MAX_SIZE ||
-            !cards.some((card) => card.id === cardId)
+            !cards.some((card) => card.id === cardId) ||
+            selectedDeck.cards.some((entry) => entry.cardId === cardId)
         ) {
             return false;
         }
 
-        updateSelectedDeck((deck) => ({
-            ...deck,
-            cards: [
-                ...deck.cards.filter((entry) => entry.slot !== slot),
-                { slot, cardId },
-            ].sort((a, b) => a.slot - b.slot),
-        }));
+        updateSelectedDeck((deck) => {
+            if (deck.cards.some((entry) => entry.cardId === cardId)) return deck;
+
+            return {
+                ...deck,
+                cards: [
+                    ...deck.cards.filter((entry) => entry.slot !== slot),
+                    { slot, cardId },
+                ].sort((a, b) => a.slot - b.slot),
+            };
+        });
 
         return true;
     }

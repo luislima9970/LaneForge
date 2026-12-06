@@ -7,6 +7,11 @@ export type CollectionCard = Pick<Card, "id" | "name" | "cost" | "basePower"> & 
     imageUrl: string;
 };
 
+type CardSearchProps = {
+    cards: readonly CollectionCard[];
+    usedCardIds: ReadonlySet<string>;
+};
+
 const sortCards = {
     name: (a: CollectionCard, b: CollectionCard) => a.name.localeCompare(b.name),
     cost: (a: CollectionCard, b: CollectionCard) =>
@@ -17,7 +22,7 @@ const sortCards = {
 
 type CardSort = keyof typeof sortCards;
 
-export function CardSearch({ cards }: { cards: readonly CollectionCard[] }) {
+export function CardSearch({ cards, usedCardIds }: CardSearchProps) {
     const [query, setQuery] = useState("");
     const [sort, setSort] = useState<CardSort>("name");
     const searchTerm = query.trim().toLowerCase();
@@ -59,16 +64,21 @@ export function CardSearch({ cards }: { cards: readonly CollectionCard[] }) {
                 </p>
             ) : (
                 <ul className="deck-builder__collection">
-                    {visibleCards.map((card) => (
-                        <li key={card.id}>
-                            <DraggableCard id={card.id}>
-                                <CardFace name={card.name} imageUrl={card.imageUrl} />
-                                <span className="deck-builder__card-name">
-                                    {card.name} · {card.cost} cost · {card.basePower} power
-                                </span>
-                            </DraggableCard>
-                        </li>
-                    ))}
+                    {visibleCards.map((card) => {
+                        const isUsed = usedCardIds.has(card.id);
+
+                        return (
+                            <li key={card.id} data-in-deck={isUsed || undefined}>
+                                <DraggableCard id={card.id} disabled={isUsed}>
+                                    <CardFace name={card.name} imageUrl={card.imageUrl} />
+                                    <span className="deck-builder__card-name">
+                                        {card.name} · {card.cost} cost · {card.basePower} power
+                                        {isUsed && " · In this deck"}
+                                    </span>
+                                </DraggableCard>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </section>

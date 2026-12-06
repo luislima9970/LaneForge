@@ -65,7 +65,10 @@ export function DeckBuilder({
                 <p role="status">{cards.length} / {DECK_MAX_SIZE} cards</p>
 
                 <DeckGrid slots={slots} onRemove={onRemoveCard} />
-                <CardSearch cards={collectionCards} />
+                <CardSearch
+                    cards={collectionCards}
+                    usedCardIds={new Set(cards.map(({ cardId }) => cardId))}
+                />
             </CardDragDrop>
         </section>
     );
