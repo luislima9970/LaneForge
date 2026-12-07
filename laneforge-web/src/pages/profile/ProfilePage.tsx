@@ -15,16 +15,24 @@ function ProfileDecks() {
     decks,
     selectedDeck,
     selectedId,
+    selectedDeckId,
+    isDraft,
     selectDeck,
+    selectDeckForPlay,
     createDeck,
+    saveDeck,
     setName,
     placeCard,
     removeCard,
     loading,
     error,
+    actionError,
+    saving,
+    selecting,
   } = useDeck();
   const [builderOpen, setBuilderOpen] = useState(true);
   const editorId = useId();
+  const isSelectedForPlay = selectedDeck?.id === selectedDeckId;
 
   return (
     <section className="deck-builder" aria-labelledby="profile-decks-title">
@@ -59,7 +67,33 @@ function ProfileDecks() {
                 >
                   {builderOpen ? "Minimize builder" : "Expand builder"}
                 </button>
+
+                {isDraft ? (
+                  <button
+                    type="button"
+                    disabled={saving || selecting}
+                    onClick={() => void saveDeck()}
+                  >
+                    {saving ? "Saving…" : "Save deck"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={saving || selecting || isSelectedForPlay}
+                    onClick={() => void selectDeckForPlay(selectedDeck.id)}
+                  >
+                    {isSelectedForPlay
+                      ? "Selected for matches"
+                      : selecting
+                        ? "Selecting…"
+                        : "Use for matches"}
+                  </button>
+                )}
               </div>
+
+              {actionError && (
+                <p className="profile-error" role="alert">{actionError}</p>
+              )}
 
               <div id={editorId} hidden={!builderOpen}>
                 <div className="deck-builder__controls">
@@ -67,6 +101,7 @@ function ProfileDecks() {
                     Deck name
                     <input
                       value={selectedDeck.name}
+                      readOnly={!isDraft || saving}
                       onChange={(event) => setName(event.target.value)}
                     />
                   </label>
@@ -77,6 +112,7 @@ function ProfileDecks() {
                   cards={selectedDeck.cards}
                   onPlaceCard={placeCard}
                   onRemoveCard={removeCard}
+                  readOnly={!isDraft || saving}
                 />
               </div>
             </>

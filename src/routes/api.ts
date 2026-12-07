@@ -7,6 +7,7 @@ import { selectAvatar } from "./avatars";
 import { listOwnedCards } from "../db/card";
 import { listUserDecks } from "../db/deck";
 import { listForges } from "../db/forge";
+import { createDeck, selectDeck } from "./decks";
 
 type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
@@ -40,9 +41,11 @@ const routes: ReadonlyMap<string, ApiRoute> = new Map<string, ApiRoute>([
 
             return Response.json({
                 userId: user.id,
+                selectedDeckId: user.selectedDeckId,
                 username: user.username,
                 equippedAvatar,
                 unlockedAvatars,
+
             }, { headers });
         },
     }],
@@ -74,6 +77,14 @@ const routes: ReadonlyMap<string, ApiRoute> = new Map<string, ApiRoute>([
             const decks = await listUserDecks(env.laneforge_db, user.id);
             return Response.json({ decks }, { headers });
         },
+    }],
+    ["POST /api/me/deck", {
+        access: "complete-profile",
+        handle: (request, env, user) => createDeck(request, env, user.id),
+    }],
+    ["PATCH /api/me/selected-deck", {
+        access: "complete-profile",
+        handle: (request, env, user) => selectDeck(request, env, user.id),
     }],
 ]);
 

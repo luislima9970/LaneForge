@@ -12,6 +12,7 @@ type DeckBuilderProps = {
     cards: readonly { slot: number; cardId: string }[];
     onPlaceCard: (slot: number, cardId: string) => boolean;
     onRemoveCard: (slot: number) => void;
+    readOnly?: boolean;
 };
 
 function toCollectionCard(card: Card): CollectionCard {
@@ -31,6 +32,7 @@ export function DeckBuilder({
     cards,
     onPlaceCard,
     onRemoveCard,
+    readOnly = false,
 }: DeckBuilderProps) {
     const collectionCards = collection.map(toCollectionCard);
     const cardsById = new Map(collectionCards.map((card) => [card.id, card]));
@@ -43,7 +45,7 @@ export function DeckBuilder({
 
     function handleCardDrop(cardId: string, targetId: string): boolean {
         const match = /^deck-slot-([1-9]\d*)$/.exec(targetId);
-        if (!match || !cardsById.has(cardId)) return false;
+        if (readOnly || !match || !cardsById.has(cardId)) return false;
 
         const slot = Number(match[1]);
         return slot <= DECK_MAX_SIZE && onPlaceCard(slot, cardId);
@@ -51,24 +53,29 @@ export function DeckBuilder({
 
     return (
         <section aria-label="Deck builder">
+            <h3>Selected cards</h3>
+            <p role="status">{cards.length} / {DECK_MAX_SIZE} cards</p>
+
             <CardDragDrop
                 renderPreview={(cardId) => {
                     const card = cardsById.get(cardId);
-
                     return card
                         ? <CardFace name={card.name} imageUrl={card.imageUrl} />
                         : null;
                 }}
                 onCardDrop={handleCardDrop}
             >
-                <h3>Selected cards</h3>
-                <p role="status">{cards.length} / {DECK_MAX_SIZE} cards</p>
-
-                <DeckGrid slots={slots} onRemove={onRemoveCard} />
-                <CardSearch
-                    cards={collectionCards}
-                    usedCardIds={new Set(cards.map(({ cardId }) => cardId))}
+                <DeckGrid
+                    slots={slots}
+                    onRemove={readOnly ? undefined : onRemoveCard}
                 />
+
+                {!readOnly && (
+                    <CardSearch
+                        cards={collectionCards}
+                        usedCardIds={new Set(cards.map(({ cardId }) => cardId))}
+                    />
+                )}
             </CardDragDrop>
         </section>
     );

@@ -13,6 +13,7 @@ type UserRow = {
     username: string | null;
     avatar_key: string | null;
     banner_key: string | null;
+    selected_deck_id: string | null;
 };
 
 type ProfileImageKind = "avatar" | "banner";
@@ -23,7 +24,7 @@ export async function findUserById(
 ): Promise<User | null> {
     const row = await db
         .prepare(`
-            SELECT id, created_at, username, avatar_key, banner_key
+            SELECT id, created_at, username, avatar_key, banner_key, selected_deck_id
             FROM users
             WHERE id = ?
         `)
@@ -40,6 +41,7 @@ export async function findUserById(
         row.username,
         row.avatar_key,
         row.banner_key,
+        row.selected_deck_id,
     );
 }
 
@@ -83,7 +85,6 @@ export async function updateProfileImageKey(
     }
 }
 
-
 export async function listUnlockedAvatars(
     db: D1Database,
     userId: string,
@@ -107,22 +108,22 @@ export async function equipAvatar(
     userId: string,
     avatarId: string,
 ): Promise<boolean> {
-    const result = await db.prepare(`
-        UPDATE users
-        SET avatar_key = ?
-        WHERE id = ?
-          AND EXISTS (
-              SELECT 1
-              FROM user_avatars
-              WHERE user_id = users.id AND avatar_id = ?
-          )
-    `)
+    const result = await db
+        .prepare(`
+            UPDATE users
+            SET avatar_key = ?
+            WHERE id = ?
+              AND EXISTS (
+                  SELECT 1
+                  FROM user_avatars
+                  WHERE user_id = users.id AND avatar_id = ?
+              )
+        `)
         .bind(avatarId, userId, avatarId)
         .run();
 
     return result.meta.changes === 1;
 }
-
 
 export async function findPublicPlayerById(
     db: D1Database,
@@ -140,3 +141,4 @@ export async function findPublicPlayerById(
         .bind(userId)
         .first<PublicPlayer>();
 }
+
