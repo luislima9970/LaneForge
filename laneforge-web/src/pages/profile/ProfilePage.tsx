@@ -1,17 +1,18 @@
 import { useId, useState } from "react";
-import { DeckBuilder } from "../../components/DeckBuilder";
+import { DeckEditor } from "../../components/DeckEditor";
 import { DeckSelector } from "../../components/decks/DeckSelector";
+import { BackgroundEffect } from "../../effects/BackgroundEffect";
 import { useDeck } from "../../hooks/useDeck";
 import { useProfile } from "../../hooks/useProfile";
-import { BackgroundEffect } from "../../effects/BackgroundEffect";
-import { ProfileHeader } from "./ProfileHeader";
 import { AvatarPickerDialog } from "./AvatarDialog";
+import { ProfileHeader } from "./ProfileHeader";
 import "../../styles/animations.css";
 import "./ProfilePage.css";
 
 function ProfileDecks() {
   const {
     cards,
+    forges,
     decks,
     selectedDeck,
     selectedId,
@@ -22,6 +23,7 @@ function ProfileDecks() {
     createDeck,
     saveDeck,
     setName,
+    setForge,
     placeCard,
     removeCard,
     loading,
@@ -30,9 +32,11 @@ function ProfileDecks() {
     saving,
     selecting,
   } = useDeck();
+
   const [builderOpen, setBuilderOpen] = useState(true);
   const editorId = useId();
   const isSelectedForPlay = selectedDeck?.id === selectedDeckId;
+  const readOnly = !isDraft || saving || selecting;
 
   return (
     <section className="deck-builder" aria-labelledby="profile-decks-title">
@@ -101,18 +105,20 @@ function ProfileDecks() {
                     Deck name
                     <input
                       value={selectedDeck.name}
-                      readOnly={!isDraft || saving}
+                      readOnly={readOnly}
                       onChange={(event) => setName(event.target.value)}
                     />
                   </label>
                 </div>
 
-                <DeckBuilder
+                <DeckEditor
+                  deck={selectedDeck}
                   collection={cards}
-                  cards={selectedDeck.cards}
+                  forges={forges}
+                  onForgeChange={setForge}
                   onPlaceCard={placeCard}
                   onRemoveCard={removeCard}
-                  readOnly={!isDraft || saving}
+                  readOnly={readOnly}
                 />
               </div>
             </>
@@ -161,4 +167,3 @@ export function ProfilePage() {
     </main>
   );
 }
-
