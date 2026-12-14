@@ -1,0 +1,51 @@
+.forge-selector {
+    flex: none;
+    width: 7rem;
+}
+
+.forge-selector__slot {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1036 / 1372;
+    padding: 0;
+    overflow: hidden;
+    border: 3px solid var(--gold, #e6b85c);
+    border-radius: 0;
+    background: var(--plum, #4a1f3a);
+    color: var(--gold, #e6b85c);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+}
+
+.forge-selector__slot[data-empty] {
+    border-style: dashed;
+    background: var(--panel, #12132b);
+}
+
+.forge-selector__slot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.forge-selector__slot:hover {
+    box-shadow:
+        0 0 20px rgba(230, 184, 92, 0.45),
+        4px 4px 0 rgba(0, 0, 0, 0.55);
+}
+
+.forge-selector__name {
+    margin: 0.5rem 0 0;
+    color: var(--text, #f3ead2);
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-align: center;
+}
+

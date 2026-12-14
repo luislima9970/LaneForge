@@ -136,7 +136,7 @@ export function ProfilePage() {
 
   return (
     <main className="profile-page">
-      <BackgroundEffect effectId="forge-sky" />
+      <BackgroundEffect effectId="forge-background" />
 
       <div className="profile-content">
         <a className="profile-back" href="/">Back to home</a>

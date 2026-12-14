@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { Forge } from "../../../models/forge";
+import "./ForgeSelector.css";
 
 type ForgeSelectorProps = {
     forges: readonly Forge[];
@@ -7,42 +9,38 @@ type ForgeSelectorProps = {
     disabled?: boolean;
 };
 
-export function ForgeSelector({
-    forges,
-    value,
-    onChange,
-    disabled = false,
-}: ForgeSelectorProps) {
+export function ForgeSelector({ forges, value }: ForgeSelectorProps) {
+    const [open, setOpen] = useState(false);
+
     const selectedForge = forges.find((forge) => forge.id === value);
 
     return (
-        <div className="deck-builder__controls">
-            <label>
-                Forge
-                <select
-                    value={selectedForge?.id ?? ""}
-                    onChange={(event) => onChange(event.target.value)}
-                    disabled={disabled || forges.length === 0}
-                >
-                    <option value="" disabled>
-                        {forges.length === 0 ? "No forges available" : "Choose a forge"}
-                    </option>
-
-                    {forges.map((forge) => (
-                        <option key={forge.id} value={forge.id}>
-                            {forge.name} · {forge.hp} HP
-                        </option>
-                    ))}
-                </select>
-            </label>
+        <div className="forge-selector">
+            <button
+                type="button"
+                className="forge-selector__slot"
+                data-empty={!selectedForge || undefined}
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                aria-label={selectedForge ? `Forge: ${selectedForge.name}` : "Choose forge"}
+                onClick={() => setOpen(true)}
+            >
+                {selectedForge ? (
+                    <img
+                        src={`/${selectedForge.artKey.replace(/^\/+/, "")}`}
+                        alt=""
+                        draggable={false}
+                    />
+                ) : (
+                    <span>Forge</span>
+                )}
+            </button>
 
             {selectedForge && (
-                <img
-                    src={`/${selectedForge.artKey.replace(/^\/+/, "")}`}
-                    alt={selectedForge.name}
-                    width={128}
-                />
+                <p className="forge-selector__name">{selectedForge.name}</p>
             )}
+
+            {/* <ForgeDialog open={open} onClose={() => setOpen(false)} ... /> */}
         </div>
     );
 }
