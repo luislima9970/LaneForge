@@ -1,9 +1,9 @@
-import { useRoom } from "../hooks/useRoom";
-import { ActiveMatch } from "./match/ActiveMatch";
-import { ClosedMatch } from "./match/ClosedMatch";
-import { ReconnectingMatch } from "./match/ReconnectingMatch";
-import { StartingMatch } from "./match/StartingMatch";
-import { WaitingMatch } from "./match/WaitingMatch";
+import { useRoom } from "../../hooks/useRoom";
+import { ActiveMatch } from "./ActiveMatch";
+import { ClosedMatch } from "./ClosedMatch";
+import { ReconnectingMatch } from "./ReconnectingMatch";
+import { StartingMatch } from "./StartingMatch";
+import { WaitingMatch } from "./WaitingMatch";
 
 export function MatchPhaseView({ roomId }: { roomId: string }) {
     const { room, seat, error, leaveRoom, leaving, leaveError } = useRoom(roomId);

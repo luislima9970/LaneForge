@@ -96,6 +96,13 @@
     background: var(--text, #f3ead2);
 }
 
+.deck-slot {
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1036 / 1372;
+}
+
 @media (hover: none) {
     .deck-slot__remove {
         opacity: 1;

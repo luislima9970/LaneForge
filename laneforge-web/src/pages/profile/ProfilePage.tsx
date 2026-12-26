@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { DeckEditor } from "../../components/DeckEditor";
+import { DeckEditor } from "../../components/decks/DeckEditor";
 import { DeckSelector } from "../../components/decks/DeckSelector";
 import { BackgroundEffect } from "../../effects/BackgroundEffect";
 import { useDeck } from "../../hooks/useDeck";

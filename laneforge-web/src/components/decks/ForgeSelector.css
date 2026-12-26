@@ -1,0 +1,109 @@
+.forge-selector {
+    display: grid;
+    justify-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    text-align: center;
+}
+
+.forge-selector__slot {
+    appearance: none;
+    display: block;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--gold, #e6b85c);
+    font: inherit;
+}
+
+.forge-selector__slot:not(:disabled),
+.forge-picker__option:not(:disabled) {
+    cursor: pointer;
+}
+
+.forge-selector__slot[data-empty] {
+    min-height: 2.75rem;
+    padding-inline: 0.375rem;
+}
+
+.forge-selector__slot[data-empty]:not(:disabled):hover {
+    text-decoration: underline;
+}
+
+.forge-selector__slot:focus-visible,
+.forge-picker__option:focus-visible {
+    outline: 2px solid var(--gold, #e6b85c);
+    outline-offset: 4px;
+}
+
+.forge-selector__slot > img {
+    display: block;
+    width: clamp(5rem, 14vw, 8rem);
+    max-width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.forge-selector__details {
+    display: grid;
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.forge-selector__details > span,
+.forge-picker__option > span {
+    color: var(--text-dim, #a9a6c4);
+    font-size: 0.875rem;
+}
+
+.forge-picker__options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.75rem;
+}
+
+.forge-picker__option {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.75rem;
+    border: 2px solid var(--panel-border, #2a2d5a);
+    background: var(--panel, #12132b);
+    color: inherit;
+    font: inherit;
+}
+
+.forge-picker__option:hover:not(:disabled),
+.forge-picker__option[aria-pressed="true"] {
+    border-color: var(--gold, #e6b85c);
+}
+
+.forge-picker__option img {
+    display: block;
+    width: 100%;
+    max-width: 8rem;
+    height: 6rem;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+@keyframes forge-hover {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-4px);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .forge-selector__slot > img {
+        animation: forge-hover 3s ease-in-out infinite;
+    }
+}
+

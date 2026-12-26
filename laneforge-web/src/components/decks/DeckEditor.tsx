@@ -1,8 +1,9 @@
-import type { Card } from "../../../models/card";
-import type { Deck } from "../../../models/deck";
-import type { Forge } from "../../../models/forge";
+import type { Card } from "../../../../models/card";
+import type { Deck } from "../../../../models/deck";
+import type { Forge } from "../../../../models/forge";
 import { DeckBuilder } from "./DeckBuilder";
 import { ForgeSelector } from "./ForgeSelector";
+import "./DeckEditor.css";
 
 type DeckEditorProps = {
     deck: Deck;
@@ -25,19 +26,20 @@ export function DeckEditor({
 }: DeckEditorProps) {
     return (
         <div className="deck-editor">
-            <ForgeSelector
-                forges={forges}
-                value={deck.forgeId}
-                onChange={onForgeChange}
-                disabled={readOnly}
-            />
-
             <DeckBuilder
                 collection={collection}
                 cards={deck.cards}
                 onPlaceCard={onPlaceCard}
                 onRemoveCard={onRemoveCard}
                 readOnly={readOnly}
+                forge={
+                    <ForgeSelector
+                        forges={forges}
+                        value={deck.forgeId}
+                        onChange={onForgeChange}
+                        disabled={readOnly}
+                    />
+                }
             />
         </div>
     );

@@ -1,10 +1,11 @@
-import type { Card } from "../../../models/card";
-import { DECK_MAX_SIZE } from "../../../models/deck";
-import { CardSearch } from "./cards/CardSearch";
-import type { CollectionCard } from "./cards/CardSearch";
-import { CardDragDrop } from "./cards/CardDragDrop";
-import { CardFace } from "./cards/CardFace";
-import { DeckGrid } from "./decks/DeckGrid";
+import type { ReactNode } from "react";
+import type { Card } from "../../../../models/card";
+import { DECK_MAX_SIZE } from "../../../../models/deck";
+import { CardSearch } from "../cards/CardSearch";
+import type { CollectionCard } from "../cards/CardSearch";
+import { CardDragDrop } from "../cards/CardDragDrop";
+import { CardFace } from "../cards/CardFace";
+import { DeckGrid } from "./DeckGrid";
 import "./DeckBuilder.css";
 
 type DeckBuilderProps = {
@@ -12,6 +13,7 @@ type DeckBuilderProps = {
     cards: readonly { slot: number; cardId: string }[];
     onPlaceCard: (slot: number, cardId: string) => boolean;
     onRemoveCard: (slot: number) => void;
+    forge?: ReactNode;
     readOnly?: boolean;
 };
 
@@ -32,6 +34,7 @@ export function DeckBuilder({
     cards,
     onPlaceCard,
     onRemoveCard,
+    forge,
     readOnly = false,
 }: DeckBuilderProps) {
     const collectionCards = collection.map(toCollectionCard);
@@ -52,9 +55,19 @@ export function DeckBuilder({
     }
 
     return (
-        <section aria-label="Deck builder">
-            <h3>Selected cards</h3>
-            <p role="status">{cards.length} / {DECK_MAX_SIZE} cards</p>
+        <section className="deck-builder" aria-label="Deck builder">
+            <div className="deck-builder__heading">
+                <div>
+                    <h3>Selected cards</h3>
+                    <p role="status">{cards.length} / {DECK_MAX_SIZE} cards</p>
+                </div>
+
+                {forge && (
+                    <aside className="deck-builder__forge" aria-label="Deck forge">
+                        {forge}
+                    </aside>
+                )}
+            </div>
 
             <CardDragDrop
                 renderPreview={(cardId) => {
@@ -81,3 +94,4 @@ export function DeckBuilder({
     );
 }
 
+    
